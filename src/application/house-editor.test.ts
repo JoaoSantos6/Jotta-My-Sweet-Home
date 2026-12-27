@@ -61,3 +61,27 @@ test('só aceita dados que formam uma casa', () => {
   expect(parseHouse({ ...sampleHouse, furniture: [{ ...sampleHouse.furniture[0], x: 'a' }] })).toBeNull()
   expect(parseHouse({ ...sampleHouse, rooms: [sampleHouse.rooms[0], sampleHouse.rooms[0]] })).toBeNull()
 })
+
+test('exportar e importar devolve uma casa igual à original', async () => {
+  const original = await HouseEditor.open(new MemoryRepository(), sampleHouse)
+  const other = await HouseEditor.open(new MemoryRepository(), { rooms: [], openings: [], furniture: [] })
+  expect(other.importText(original.exportText())).toBe(true)
+  expect(other.getState().house).toEqual(sampleHouse)
+})
+
+test('importar conteúdo inválido mantém a casa atual', async () => {
+  const editor = await HouseEditor.open(new MemoryRepository(), sampleHouse)
+  for (const text of ['', 'oi', '{}', '[1]', '{"rooms":1,"openings":[],"furniture":[]}']) {
+    expect(editor.importText(text), text).toBe(false)
+  }
+  expect(editor.getState()).toMatchObject({ house: sampleHouse, canUndo: false })
+})
+
+test('importação pode ser desfeita e a casa é ajustada aos limites', async () => {
+  const editor = await HouseEditor.open(new MemoryRepository(), sampleHouse)
+  const small = { rooms: [{ id: 'r1', name: 'A', x: 0, y: 0, width: 10, depth: 10 }], openings: [], furniture: [] }
+  expect(editor.importText(JSON.stringify(small))).toBe(true)
+  expect(editor.getState().house.rooms[0]).toMatchObject({ width: 60, depth: 60 })
+  editor.undo()
+  expect(editor.getState().house).toEqual(sampleHouse)
+})

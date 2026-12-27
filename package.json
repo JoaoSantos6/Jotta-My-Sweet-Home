@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run src",
     "build": "vite build",
+    "build:artifact": "vite build --mode artifact",
     "preview": "vite preview",
     "e2e": "node e2e/run.mjs"
   },

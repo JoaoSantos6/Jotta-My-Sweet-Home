@@ -15,3 +15,11 @@ export function FitButton({ onClick }: { onClick(): void }) {
     </button>
   )
 }
+
+export function BackupIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 3v11M7 9l5 5 5-5M4 16v5h16v-5" />
+    </svg>
+  )
+}

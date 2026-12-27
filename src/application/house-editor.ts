@@ -1,4 +1,5 @@
 import type { House } from '../domain/house'
+import { parseHouse } from '../domain/parse-house'
 import { normalizeHouse } from '../domain/structure'
 import type { HouseRepository } from './house-repository'
 
@@ -53,6 +54,25 @@ export class HouseEditor {
     this.future = []
     this.show(next)
     return next
+  }
+
+  /** Texto do backup: a casa inteira em JSON. */
+  exportText(): string {
+    return JSON.stringify(this.state.house)
+  }
+
+  /** Troca a casa pela do backup, podendo desfazer. false se o texto não for uma casa. */
+  importText(text: string): boolean {
+    let data: unknown
+    try {
+      data = JSON.parse(text)
+    } catch {
+      return false
+    }
+    const house = parseHouse(data)
+    if (!house) return false
+    this.apply(() => normalizeHouse(house))
+    return true
   }
 
   undo(): void {

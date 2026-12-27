@@ -1,17 +1,19 @@
 import '@fontsource/barlow/latin-400.css'
 import '@fontsource/barlow/latin-600.css'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { BackupExporter } from '../../application/backup-exporter'
 import type { HouseEditor } from '../../application/house-editor'
 import type { CatalogItem } from '../../domain/catalog'
 import { findConflicts } from '../../domain/conflicts'
 import { addFurniture } from '../../domain/furniture'
 import type { Point } from '../../domain/furniture'
 import { findRoomOverlaps } from '../../domain/structure'
+import { BackupPanel } from './BackupPanel'
 import { CatalogPanel } from './CatalogPanel'
 import { FurniturePanel } from './FurniturePanel'
 import { Plan2D } from './Plan2D'
 import type { Mode, Selection } from './selection'
-import { UndoIcon } from './icons'
+import { BackupIcon, UndoIcon } from './icons'
 import { OpeningPanel, RoomPanel, StructurePanel } from './StructurePanel'
 import './style.css'
 
@@ -20,11 +22,12 @@ type View = '2d' | '3d'
 // O Three.js é grande: só é baixado quando o 3D é aberto.
 const View3D = lazy(() => import('./view3d/View3D'))
 
-export function App({ editor }: { editor: HouseEditor }) {
+export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExporter }) {
   const { house, canUndo, canRedo, saving } = useSyncExternalStore(editor.subscribe, editor.getState)
   const [view, setView] = useState<View>('2d')
   const [mode, setMode] = useState<Mode>('furniture')
   const [selection, setSelection] = useState<Selection | null>(null)
+  const [backingUp, setBackingUp] = useState(false)
   const center = useRef<(() => Point) | null>(null)
   const conflicts = useMemo(() => findConflicts(house), [house])
   const apply = (change: Parameters<HouseEditor['apply']>[0]) => editor.apply(change)
@@ -67,6 +70,9 @@ export function App({ editor }: { editor: HouseEditor }) {
     <div className={`app view-${view}`}>
       <header>
         <h1>Jotta my sweet home</h1>
+        <button aria-label="Backup" aria-pressed={backingUp} onClick={() => setBackingUp(!backingUp)}>
+          <BackupIcon />
+        </button>
         <button aria-label="Desfazer" disabled={!canUndo} onClick={() => editor.undo()}>
           <UndoIcon />
         </button>
@@ -95,7 +101,13 @@ export function App({ editor }: { editor: HouseEditor }) {
         </Suspense>
       )}
       <div className="panel">
-        {view === '2d' ? panel() : <p className="row hint">Arraste para girar e use dois dedos para aproximar ou deslocar. Para mudar algo, volte ao 2D.</p>}
+        {backingUp ? (
+          <BackupPanel editor={editor} backup={backup} onClose={() => setBackingUp(false)} />
+        ) : view === '2d' ? (
+          panel()
+        ) : (
+          <p className="row hint">Arraste para girar e use dois dedos para aproximar ou deslocar. Para mudar algo, volte ao 2D.</p>
+        )}
       </div>
     </div>
   )
