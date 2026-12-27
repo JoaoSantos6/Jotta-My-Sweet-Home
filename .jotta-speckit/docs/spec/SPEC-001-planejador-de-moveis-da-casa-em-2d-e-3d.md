@@ -3,7 +3,7 @@ id: SPEC-001
 titulo: "Planejador de moveis da casa em 2D e 3D"
 prd: n/a                    # nível médio não gera PRD
 adr: ADR-001
-status: rascunho
+status: em-execucao
 data: 2026-12-27
 dificuldade: medio
 refatoracao: false
@@ -70,7 +70,12 @@ Ver ADR-001. Modelo: `House { rooms, openings, furniture }`.
 - react, three, vite, vitest. Repositório `jotta-my-sweet-home` com GitHub Pages habilitado para o site.
 
 ### Veredito do Juiz
-_(pendente)_
+**2026-12-27 — APPROVED_WITH_SUGGESTIONS**
+
+- **Primeira rodada:** 10 sugestões, nenhuma bloqueante. Incorporadas (alturas de porta e janela, limites, encaixe, avisos, desfazer na planta, publicação verificável).
+- **Segunda rodada:** aprovado, com 3 ajustes de uma linha nos critérios das TASKs 001.02 e 001.03, só para refletir o que a SPEC já dizia. Incorporados sem nova rodada, porque o Juiz liberou a execução com eles descritos.
+
+**Justificativa do Juiz:** o plano está coberto, consistente com a ADR-001 e a constituição, e verificável.
 
 ## [E] Execution — Plano de Execução
 
