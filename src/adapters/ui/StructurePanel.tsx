@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react'
-import { joins, namerOf, neighbors, piecesOf, roomName } from '../../domain/links'
+import { joins, lostWalls, namerOf, neighbors, piecesOf, roomName } from '../../domain/links'
 import { innerRect, innerSpan } from '../../domain/openings'
 import { formatMeters, houseBounds } from '../../domain/house'
 import type { House, Opening, Room, Side } from '../../domain/house'
@@ -98,6 +98,14 @@ export function RoomPanel({ room, warnings, house, apply, onSelect, onPlace }: S
   // Num cômodo de vários pedaços, a extensão do conjunto.
   const bounds = pieces.size > 1 ? houseBounds({ ...house, rooms: house.rooms.filter((r) => pieces.has(r.id)) }) : null
   const total = bounds && innerRect(bounds)
+  // Vale só para a casa que a mudança produziu: desfazer ou outra mudança apaga o aviso.
+  const [returned, setReturned] = useState<{ house: House; id: string; walls: [string, string][] } | null>(null)
+  const walls = returned?.house === house && returned.id === id ? returned.walls : []
+
+  function resize(size: { width?: number; depth?: number }) {
+    const after = apply((h) => resizeRoom(h, id, size))
+    setReturned({ house: after, id, walls: lostWalls(house, after) })
+  }
   const outside = neighbors(house, room).filter((other) => !pieces.has(other.id))
 
   return (
@@ -107,16 +115,24 @@ export function RoomPanel({ room, warnings, house, apply, onSelect, onPlace }: S
         <button onClick={() => onSelect(null)}>Concluir</button>
       </div>
       <div className="row fields">
-        <NumberField id="largura" label="Largura (cm)" value={inner.width} onCommit={(width) => apply((h) => resizeRoom(h, id, { width: width + room.width - inner.width }))} />
-        <NumberField id="profundidade" label="Profund. (cm)" value={inner.depth} onCommit={(depth) => apply((h) => resizeRoom(h, id, { depth: depth + room.depth - inner.depth }))} />
+        <NumberField id="largura" label="Largura (cm)" value={inner.width} onCommit={(width) => resize({ width: width + room.width - inner.width })} />
+        <NumberField id="profundidade" label="Profund. (cm)" value={inner.depth} onCommit={(depth) => resize({ depth: depth + room.depth - inner.depth })} />
         <button onClick={() => { apply((h) => removeRoom(h, id)); onSelect(null) }}>Remover</button>
       </div>
-      <p className="row hint" role="status">
-        {total && <span>Vão total: {formatMeters(total.width)} × {formatMeters(total.depth)}</span>}
-        {warnings.length > 0 ? (
-          <span className="warning clip">Está por cima de: {warnings.join(', ')}</span>
+      <p className="row hint status" role="status">
+        {walls.length > 0 ? (
+          <span className="warning returned">
+            {walls.map(([a, b]) => `A parede entre ${a} e ${b} voltou: os dois deixaram de se encostar.`).join(' ')}
+          </span>
         ) : (
-          !total && 'Medidas por dentro, de parede a parede.'
+          <>
+            {total && <span>Vão total: {formatMeters(total.width)} × {formatMeters(total.depth)}</span>}
+            {warnings.length > 0 ? (
+              <span className="warning clip">Está por cima de: {warnings.join(', ')}</span>
+            ) : (
+              !total && 'Medidas por dentro, de parede a parede.'
+            )}
+          </>
         )}
       </p>
       <div className="row scroll">

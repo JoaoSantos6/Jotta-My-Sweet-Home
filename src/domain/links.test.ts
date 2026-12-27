@@ -46,11 +46,7 @@ test('o grupo gruda em quem está fora por qualquer borda', () => {
   expect(room(moveRoom(house, 'r1', { x: 1292, y: 0 }), 'r2')).toMatchObject({ x: 1720 })
 })
 
-test('redimensionar empurra os ligados; sem encontro, a ligação acaba', () => {
-  const wider = resizeRoom(open, 'r1', { width: 500 })
-  expect(room(wider, 'r2').x).toBe(500)
-  expect(wider.links).toHaveLength(1)
-  expect(room(wider, 'r3').x).toBe(420)
+test('a ligação acaba sem encontro e ao remover o cômodo', () => {
   expect(resizeRoom(open, 'r2', { depth: 30 }).links).toHaveLength(1)
   const apart = resizeRoom(linkRooms(sampleHouse, 'r2', 'r3', 'open'), 'r2', { width: 60 })
   expect(apart.links).toHaveLength(1)
@@ -68,7 +64,9 @@ test('portas do trecho saem, nenhuma entra ali e o móvel não gera aviso de par
 })
 
 test('abertura que fica sem parede no redimensionamento é removida e volta com o desfazer', async () => {
-  const placed = placeOpening({ ...open, openings: [] }, 'door', { x: 420, y: 330 }, 20)
+  // com um cômodo em cima e sem o Banheiro, a Cozinha só tem para onde crescer para baixo
+  const rooms = [...open.rooms.filter((r) => r.id !== 'r3'), { id: 'x', name: 'X', x: 420, y: -200, width: 280, depth: 200 }]
+  const placed = placeOpening({ ...open, rooms, openings: [] }, 'door', { x: 420, y: 330 }, 20)
   if ('error' in placed) throw new Error(placed.error)
   const editor = await HouseEditor.open(new MemoryRepository(), placed.house)
   // a Cozinha cresce até o fim da Sala: a parede que sobrava some

@@ -69,3 +69,17 @@ export const roomName = (house: House, id: string) => namerOf(house, id)?.name ?
 
 export const neighbors = (house: House, room: Room) =>
   house.rooms.filter((other) => other.id !== room.id && contact(room, other))
+
+/** Paredes que voltaram porque dois pedaços deixaram de se encostar, com os nomes que se viam. */
+export function lostWalls(before: House, after: House): [string, string][] {
+  const still = new Set(openSegments(after).map(({ link }) => [link.a, link.b].sort().join()))
+  return openSegments(before)
+    .map(({ link }) => link)
+    .filter((link) => !still.has([link.a, link.b].sort().join()))
+    .filter((link) => [link.a, link.b].every((id) => after.rooms.some((r) => r.id === id)))
+    .map(({ a, b }) => {
+      const names: [string, string] = [roomName(before, a), roomName(before, b)]
+      // Pedaços do mesmo cômodo se distinguem pelo nome próprio.
+      return names[0] !== names[1] ? names : [before.rooms.find((r) => r.id === a)!.name, before.rooms.find((r) => r.id === b)!.name]
+    })
+}

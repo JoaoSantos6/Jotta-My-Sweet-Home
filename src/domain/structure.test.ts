@@ -44,7 +44,8 @@ test('os limites do cômodo valem para o vão interno', () => {
 test('encolher o cômodo mantém a abertura dentro do vão interno', () => {
   const house = resizeRoom(sampleHouse, 'r1', { width: 150 })
   expect(opening(house, 'o6')).toMatchObject({ width: 140, offset: 5 })
-  expect(opening(resizeRoom(sampleHouse, 'r1', { width: 250 }), 'o6')).toMatchObject({ width: 180, offset: 65 })
+  // SPEC-003: a Sala encolhe pela esquerda, que está livre; a janela fica no ponto da casa enquanto couber
+  expect(opening(resizeRoom(sampleHouse, 'r1', { width: 250 }), 'o6')).toMatchObject({ width: 180, offset: 5 })
 })
 
 test('abertura nunca passa do vão interno ao mudar lado, distância ou largura', () => {

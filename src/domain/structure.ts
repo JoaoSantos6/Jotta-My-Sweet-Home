@@ -2,6 +2,8 @@ import { axisSize, clamp, houseBounds, nextId, snap } from './house'
 import type { House, Link, Opening, Rect, Room, Side } from './house'
 import type { Point } from './furniture'
 import { contact, groupOf, joins, largestPiece, namerOf, openSegments, piecesOf, roomName } from './links'
+import { resizeAxis } from './resize'
+import type { Axis } from './resize'
 import { fits, freeStretches, innerSpan, placeableStretches, OPENING_MIN, replaceOpening, walledStretches, wallSpan } from './openings'
 import type { Stretch } from './openings'
 import { placeOpenings } from './walls'
@@ -210,29 +212,35 @@ export function moveRoom(house: House, id: string, to: Point): House {
   return { ...house, rooms: house.rooms.map((r) => (group.has(r.id) ? { ...r, x: r.x + dx, y: r.y + dy } : r)) }
 }
 
-/** Os ligados que estão depois da borda que andou acompanham. */
+/** Muda um eixo; as aberturas das paredes perpendiculares ficam no mesmo ponto da casa. */
+function resizeOneAxis(house: House, id: string, axis: Axis, size: number): House {
+  const result = resizeAxis(house, id, axis, size)
+  if (!result) return house
+  const sides: readonly Side[] = axis === 'x' ? ['top', 'bottom'] : ['left', 'right']
+  const openings =
+    result.edge === 'end'
+      ? house.openings
+      : house.openings.map((o) => (o.roomId === id && sides.includes(o.side) ? { ...o, offset: o.offset + result.delta } : o))
+  return { ...house, rooms: result.rooms, openings }
+}
+
+/** Cresce ou encolhe pela borda que menos desarruma a casa. */
 export function resizeRoom(house: House, id: string, size: Partial<Pick<Room, 'width' | 'depth'>>): House {
   const room = house.rooms.find((r) => r.id === id)
   if (!room) return house
-  const width = fitSize(size.width ?? room.width)
-  const depth = fitSize(size.depth ?? room.depth)
-  const group = groupOf(house, id)
-  const rooms = house.rooms.map((r) => {
-    if (r.id === id) return { ...r, width, depth }
-    if (!group.has(r.id)) return r
-    return {
-      ...r,
-      x: r.x >= room.x + room.width ? r.x + width - room.width : r.x,
-      y: r.y >= room.y + room.depth ? r.y + depth - room.depth : r.y,
-    }
-  })
-  const resized = { ...house, rooms }
+  const wide = resizeOneAxis(house, id, 'x', fitSize(size.width ?? room.width))
+  const resized = resizeOneAxis(wide, id, 'y', fitSize(size.depth ?? room.depth))
+  if (resized === house) return house
   // Quem estava no vão interno continua nele; só uma abertura antiga de canto aberto pode passar.
-  const wasInner = (o: Opening) => {
-    const span = innerSpan(room, o.side)
-    return o.offset >= span.from && o.offset + o.width <= span.to
-  }
-  const openings = resized.openings.map((o) => (o.roomId === id ? fitOpening(resized, o, wasInner(o)) : o))
+  const wasInner = new Set(
+    house.openings
+      .filter((o) => {
+        const span = innerSpan(room, o.side)
+        return o.roomId === id && o.offset >= span.from && o.offset + o.width <= span.to
+      })
+      .map((o) => o.id),
+  )
+  const openings = resized.openings.map((o) => (o.roomId === id ? fitOpening(resized, o, wasInner.has(o.id)) : o))
   return settle({ ...resized, openings }, house)
 }
 

@@ -44,10 +44,11 @@ test('mover leva o cômodo inteiro, renomear muda o conjunto e remover apaga tud
   expect(removed.openings.some((o) => o.roomId === 'r1' || o.roomId === 'r2')).toBe(false)
 })
 
-test('redimensionar mantém os pedaços encostados e sem parede entre os que passam a se tocar', () => {
+test('redimensionar mantém os pedaços encostados, crescendo para o lado livre', () => {
   const wider = resizeRoom(all, 'r1', { width: 500 })
-  expect(piece(wider, 'r2').x).toBe(500)
-  expect(piece(wider, 'r3').x).toBe(500)
+  // SPEC-003: à direita há dois pedaços, à esquerda nada: cresce para a esquerda
+  expect(piece(wider, 'r1').x).toBe(-80)
+  expect(piece(wider, 'r2').x).toBe(420)
   expect(openSegments(wider)).toHaveLength(3)
 })
 
