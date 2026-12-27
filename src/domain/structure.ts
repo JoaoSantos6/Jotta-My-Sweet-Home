@@ -2,7 +2,7 @@ import { axisSize, clamp, houseBounds, nextId, snap } from './house'
 import type { House, Link, Opening, Rect, Room, Side } from './house'
 import type { Point } from './furniture'
 import { contact, groupOf, joins, largestPiece, namerOf, openSegments, piecesOf, roomName } from './links'
-import { fits, freeStretches, innerSpan, OPENING_MIN, replaceOpening, walledStretches } from './openings'
+import { fits, freeStretches, innerSpan, placeableStretches, OPENING_MIN, replaceOpening, walledStretches, wallSpan } from './openings'
 import type { Stretch } from './openings'
 import { placeOpenings } from './walls'
 
@@ -21,11 +21,14 @@ const updateRoom = (house: House, id: string, change: (room: Room) => Room): Hou
   rooms: house.rooms.map((room) => (room.id === id ? change(room) : room)),
 })
 
-/** Mantém a abertura dentro do vão interno da parede em que ela está. */
-function fitOpening(house: House, opening: Opening): Opening {
+/**
+ * Mantém a abertura dentro da parede em que ela está. Com `inner`, dentro do vão interno: vale para
+ * quem a operação mexe; ao abrir a casa, uma abertura salva num canto aberto fica onde está.
+ */
+function fitOpening(house: House, opening: Opening, inner = false): Opening {
   const room = house.rooms.find((r) => r.id === opening.roomId)
   if (!room) return opening
-  const { from, to } = innerSpan(house, room, opening.side)
+  const { from, to } = inner ? innerSpan(room, opening.side) : wallSpan(house, room, opening.side)
   const width = clamp(opening.width, Math.min(OPENING_MIN, to - from), to - from)
   return { ...opening, width, offset: clamp(opening.offset, from, to - width) }
 }
@@ -88,7 +91,9 @@ function settle(house: House, before?: House): House {
     else placed.set(opening.id, opening)
   }
   for (const [opening, room] of loose) {
+    const span = innerSpan(room, opening.side)
     const options = free(room, opening.side)
+      .map((s) => ({ from: Math.max(s.from, span.from), to: Math.min(s.to, span.to) }))
       .filter(longEnough)
       .map((s) => {
         const width = Math.min(opening.width, s.to - s.from)
@@ -222,7 +227,13 @@ export function resizeRoom(house: House, id: string, size: Partial<Pick<Room, 'w
     }
   })
   const resized = { ...house, rooms }
-  return settle({ ...resized, openings: resized.openings.map((o) => (o.roomId === id ? fitOpening(resized, o) : o)) }, house)
+  // Quem estava no vão interno continua nele; só uma abertura antiga de canto aberto pode passar.
+  const wasInner = (o: Opening) => {
+    const span = innerSpan(room, o.side)
+    return o.offset >= span.from && o.offset + o.width <= span.to
+  }
+  const openings = resized.openings.map((o) => (o.roomId === id ? fitOpening(resized, o, wasInner(o)) : o))
+  return settle({ ...resized, openings }, house)
 }
 
 /** Remove o cômodo inteiro, com suas portas, janelas e ligações. Os móveis ficam. */
@@ -247,13 +258,18 @@ export function updateOpening(house: House, id: string, change: OpeningChange): 
   const current = house.openings.find((o) => o.id === id)
   const room = current && house.rooms.find((r) => r.id === current.roomId)
   if (!current || !room) return house
-  const asked = fitOpening(house, { ...current, ...change })
+  // Quem é editado volta para dentro do vão interno.
+  const span = innerSpan(room, change.side ?? current.side)
+  const wanted = { ...current, ...change }
+  const inner = span.to - span.from
+  const width = clamp(wanted.width, Math.min(OPENING_MIN, inner), inner)
+  const asked = { ...wanted, width, offset: clamp(wanted.offset, span.from, span.to - width) }
   // A largura máxima é o maior trecho contínuo de parede do lado, parando nas paredes que chegam nele.
-  const bare = freeStretches({ ...house, openings: [] }, room, asked.side)
+  const bare = placeableStretches({ ...house, openings: [] }, room, asked.side)
   const longest = Math.max(0, ...bare.map((s) => s.to - s.from))
   if (longest < OPENING_MIN) return house
   const next = { ...asked, width: Math.min(asked.width, longest) }
-  const free = freeStretches(house, room, next.side, id)
+  const free = placeableStretches(house, room, next.side, id)
   if (fits(free, next.offset, next.width)) return replaceOpening(house, next)
   const offsets = free
     .filter((s) => s.to - s.from >= next.width)

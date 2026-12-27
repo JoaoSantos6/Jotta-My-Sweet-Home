@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react'
 import { joins, namerOf, neighbors, piecesOf, roomName } from '../../domain/links'
 import { innerRect, innerSpan } from '../../domain/openings'
+import { formatMeters, houseBounds } from '../../domain/house'
 import type { House, Opening, Room, Side } from '../../domain/house'
 import {
   addRoom, emptyHouse, linkRooms, splitRoom, unlinkRooms, removeOpening, removeRoom, renameRoom, resizeRoom, updateOpening,
@@ -91,9 +92,12 @@ export function StructurePanel({ house, apply, onSelect, onPlace }: Shared & Ask
 export function RoomPanel({ room, warnings, house, apply, onSelect, onPlace }: Shared & AskPlace & { room: Room; warnings: readonly string[] }) {
   const { id } = room
   const openings = house.openings.filter((o) => o.roomId === id)
-  const inner = innerRect(house, room)
+  const inner = innerRect(room)
   const name = roomName(house, id)
   const pieces = piecesOf(house, id)
+  // Num cômodo de vários pedaços, a extensão do conjunto.
+  const bounds = pieces.size > 1 ? houseBounds({ ...house, rooms: house.rooms.filter((r) => pieces.has(r.id)) }) : null
+  const total = bounds && innerRect(bounds)
   const outside = neighbors(house, room).filter((other) => !pieces.has(other.id))
 
   return (
@@ -108,7 +112,12 @@ export function RoomPanel({ room, warnings, house, apply, onSelect, onPlace }: S
         <button onClick={() => { apply((h) => removeRoom(h, id)); onSelect(null) }}>Remover</button>
       </div>
       <p className="row hint" role="status">
-        {warnings.length > 0 ? <span className="warning clip">Está por cima de: {warnings.join(', ')}</span> : 'Medidas por dentro, de parede a parede.'}
+        {total && <span>Vão total: {formatMeters(total.width)} × {formatMeters(total.depth)}</span>}
+        {warnings.length > 0 ? (
+          <span className="warning clip">Está por cima de: {warnings.join(', ')}</span>
+        ) : (
+          !total && 'Medidas por dentro, de parede a parede.'
+        )}
       </p>
       <div className="row scroll">
         <OpeningButtons onPlace={onPlace} />
@@ -143,7 +152,7 @@ export function OpeningPanel({ opening, house, apply, onSelect }: Shared & { ope
   const room = house.rooms.find((r) => r.id === roomId)
   const back = () => onSelect({ kind: 'room', id: roomId })
   const vertical = opening.side === 'left' || opening.side === 'right'
-  const lead = room ? innerSpan(house, room, opening.side).from : 0
+  const lead = room ? innerSpan(room, opening.side).from : 0
   return (
     <section aria-label={kindName(opening)} key={id}>
       <div className="row">
@@ -161,7 +170,7 @@ export function OpeningPanel({ opening, house, apply, onSelect }: Shared & { ope
         <NumberField
           id="distancia"
           label={vertical ? 'Do canto de cima (cm)' : 'Da esquerda (cm)'}
-          value={opening.offset - lead}
+          value={Math.max(0, opening.offset - lead)}
           onCommit={(distance) => apply((h) => updateOpening(h, id, { offset: distance + lead }))}
         />
         <NumberField id="largura" label="Largura (cm)" value={opening.width} onCommit={(width) => apply((h) => updateOpening(h, id, { width }))} />

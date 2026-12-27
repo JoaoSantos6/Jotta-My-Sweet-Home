@@ -81,7 +81,7 @@ export function RoomLabels({ house, scale }: { house: House; scale: number }) {
         const px = Math.min(14, (room.width * scale) / 8, (room.depth * scale) / 3)
         if (px < 8) return null
         const size = px / scale
-        const inside = innerRect(house, room)
+        const inside = innerRect(room)
         // O nome aparece uma vez, no maior pedaço; as medidas, em todos.
         const named = largestPiece(house, room.id)?.id === room.id
         const full = roomName(house, room.id)

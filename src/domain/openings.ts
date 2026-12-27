@@ -1,4 +1,4 @@
-import { clamp, HALF_WALL, nextId, sideLength, SNAP } from './house'
+import { clamp, HALF_WALL, innerSize, nextId, sideLength, SNAP } from './house'
 import type { House, Opening, Rect, Room, Side } from './house'
 import type { Point } from './furniture'
 import { openSegments } from './links'
@@ -31,30 +31,30 @@ function standing(house: House, room: Room, side: Side, from: number, to: number
     .reduce((left, gap) => cut(left, gap.start - line.start, gap.end - line.start), [{ from, to }])
 }
 
-/** O que a trena mede por dentro. Lado todo sem parede não desconta a espessura. */
-export function innerRect(house: House, room: Room): Rect {
-  const wall = (side: Side) => (standing(house, room, side, 0, sideLength(room, side)).length > 0 ? HALF_WALL : 0)
-  const left = wall('left')
-  const top = wall('top')
-  return {
-    x: room.x + left,
-    y: room.y + top,
-    width: room.width - left - wall('right'),
-    depth: room.depth - top - wall('bottom'),
-  }
-}
+/** O que a trena mede por dentro: sempre o eixo menos a espessura, haja parede ou não (SPEC-003). */
+export const innerRect = (room: Rect): Rect => ({
+  x: room.x + HALF_WALL,
+  y: room.y + HALF_WALL,
+  width: innerSize(room.width),
+  depth: innerSize(room.depth),
+})
 
 /** Começo e fim do vão interno de um lado, a partir do começo do lado. */
-export function innerSpan(house: House, room: Room, side: Side): Stretch {
-  const inner = innerRect(house, room)
-  const [from, length] =
-    side === 'top' || side === 'bottom' ? [inner.x - room.x, inner.width] : [inner.y - room.y, inner.depth]
-  return { from, to: from + length }
+export const innerSpan = (room: Room, side: Side): Stretch => ({ from: HALF_WALL, to: sideLength(room, side) - HALF_WALL })
+
+/**
+ * Até onde uma abertura já existente pode ir. Num canto sem parede ela pode chegar à ponta do lado:
+ * casas salvas assim reabrem sem mudar. Aberturas novas ficam sempre no vão interno.
+ */
+export function wallSpan(house: House, room: Room, side: Side): Stretch {
+  const open = (other: Side) => standing(house, room, other, 0, sideLength(room, other)).length === 0
+  const [first, last]: [Side, Side] = side === 'top' || side === 'bottom' ? ['left', 'right'] : ['top', 'bottom']
+  return { from: open(first) ? 0 : HALF_WALL, to: sideLength(room, side) - (open(last) ? 0 : HALF_WALL) }
 }
 
-/** Trechos do lado que têm parede, entre um canto interno e o outro. */
+/** Trechos do lado que têm parede. */
 export function walledStretches(house: House, room: Room, side: Side): Stretch[] {
-  const span = innerSpan(house, room, side)
+  const span = wallSpan(house, room, side)
   return standing(house, room, side, span.from, span.to)
 }
 
@@ -71,6 +71,14 @@ export function freeStretches(house: House, room: Room, side: Side, ignore?: str
     free = cut(free, wall.at - HALF_WALL - line.start, wall.at + HALF_WALL - line.start)
   }
   return free
+}
+
+/** Trechos livres dentro do vão interno: é onde se cria, arrasta ou edita uma abertura. */
+export function placeableStretches(house: House, room: Room, side: Side, ignore?: string): Stretch[] {
+  const span = innerSpan(room, side)
+  return freeStretches(house, room, side, ignore)
+    .map((s) => ({ from: Math.max(s.from, span.from), to: Math.min(s.to, span.to) }))
+    .filter((s) => s.to > s.from)
 }
 
 export const fits = (stretches: readonly Stretch[], offset: number, width: number) =>
@@ -120,13 +128,13 @@ export function dragOpening(house: House, id: string, p: Point): { opening: Open
   const near = current && nearestSide(house, p)
   if (!current || !near) return null
   const { room, side, along } = near
-  const span = innerSpan(house, room, side)
+  const span = innerSpan(room, side)
   const last = span.to - current.width
   if (last < span.from) return null
   const offset = clamp(snapOffset(along - current.width / 2), span.from, last)
   return {
     opening: { ...current, roomId: room.id, side, offset },
-    valid: fits(freeStretches(house, room, side, id), offset, current.width),
+    valid: fits(placeableStretches(house, room, side, id), offset, current.width),
   }
 }
 
@@ -145,7 +153,7 @@ export function placeOpening(house: House, kind: Opening['kind'], p: Point, reac
   const near = nearestSide(house, p)
   if (!near || near.distance > reach) return { error: 'Toque em cima de uma parede.' }
   const { room, side, along } = near
-  const stretch = freeStretches(house, room, side).find((s) => along >= s.from - HALF_WALL && along <= s.to + HALF_WALL)
+  const stretch = placeableStretches(house, room, side).find((s) => along >= s.from - HALF_WALL && along <= s.to + HALF_WALL)
   if (!stretch || stretch.to - stretch.from < OPENING_MIN) {
     return { error: `Aqui não cabe: escolha um trecho livre de parede com pelo menos ${OPENING_MIN} cm.` }
   }

@@ -77,12 +77,12 @@ test('abertura que fica sem parede no redimensionamento é removida e volta com 
   expect(editor.getState().house).toEqual(placed.house)
 })
 
-test('largura máxima é o maior trecho de parede, e lado sem parede não desconta 5 cm', () => {
+test('largura máxima é o maior trecho de parede, e a medida não muda sem parede', () => {
   expect(updateOpening({ ...open, openings: [{ id: 'd', kind: 'door', roomId: 'r1', side: 'right', offset: 300, width: 60 }] }, 'd', { width: 999 }).openings[0])
     .toMatchObject({ width: 150, offset: 245 })
-  expect(innerRect(sampleHouse, room(sampleHouse, 'r2'))).toMatchObject({ width: 270, depth: 230 })
-  expect(innerRect(open, room(open, 'r2'))).toMatchObject({ x: 420, width: 275, depth: 230 })
-  expect(innerRect(open, room(open, 'r1'))).toMatchObject({ width: 410, depth: 390 })
+  // SPEC-003: a medida não depende de haver parede.
+  expect(innerRect(room(open, 'r2'))).toEqual(innerRect(room(sampleHouse, 'r2')))
+  expect(innerRect(room(open, 'r1'))).toMatchObject({ width: 410, depth: 390 })
 })
 
 test('casa antiga abre igual, e casa com ligação é salva, exportada e importada igual', async () => {
