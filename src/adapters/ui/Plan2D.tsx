@@ -5,6 +5,7 @@ import { moveFurniture } from '../../domain/furniture'
 import type { Point } from '../../domain/furniture'
 import { houseBounds } from '../../domain/house'
 import type { House } from '../../domain/house'
+import { dragOpening, replaceOpening } from '../../domain/openings'
 import { findRoomOverlaps, moveRoom } from '../../domain/structure'
 import { FitButton } from './icons'
 import { FurnitureSymbol } from './FurnitureSymbol'
@@ -18,6 +19,8 @@ interface Props {
   selection: Selection | null
   onSelect(selection: Selection | null): void
   onChange(change: (house: House) => House): void
+  /** A casa "como ficaria" enquanto uma abertura é arrastada, para o painel acompanhar. */
+  onPreview(preview: { house: House; selection: Selection } | null): void
   /** Preenchido com uma função que diz qual ponto da casa está no centro da tela. */
   centerRef: RefObject<(() => Point) | null>
   /** Controles que ficam sobre a planta. */
@@ -34,13 +37,16 @@ interface Drag {
 /** Um toque trêmulo não é arraste. */
 const DRAG_THRESHOLD = 6
 
-function move(house: House, { target, to }: Drag): House {
+/** `drop`: ao soltar, a abertura só vai para onde cabe. */
+function move(house: House, { target, to }: Drag, drop = false): House {
   if (!to) return house
   if (target.kind === 'furniture') return moveFurniture(house, target.id, to)
-  return target.kind === 'room' ? moveRoom(house, target.id, to) : house
+  if (target.kind === 'room') return moveRoom(house, target.id, to)
+  const spot = dragOpening(house, target.id, to)
+  return spot && (spot.valid || !drop) ? replaceOpening(house, spot.opening) : house
 }
 
-export function Plan2D({ house, mode, selection, onSelect, onChange, centerRef, children }: Props) {
+export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, centerRef, children }: Props) {
   const svg = useRef<SVGSVGElement>(null)
   const bounds = useMemo(() => houseBounds(house), [house])
   const view = useViewport(svg, bounds)
@@ -52,6 +58,8 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, centerRef, 
   function updateDrag(next: Drag | null) {
     gesture.current = next
     setDrag(next)
+    const opening = next?.to && next.target.kind === 'opening'
+    onPreview(opening ? { house: move(house, next), selection: next.target } : null)
   }
 
   // Durante o arraste mostra a casa "como ficaria"; só vira mudança ao soltar.
@@ -151,7 +159,7 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, centerRef, 
     const drag = gesture.current
     if (drag) {
       // Só seleciona ao soltar: trocar o painel redimensiona a planta e faria o móvel saltar no meio do gesto.
-      if (drag.to) onChange((h) => move(h, drag))
+      if (drag.to) onChange((h) => move(h, drag, true))
       onSelect(drag.target)
     } else if (pressed.current && !pressed.current.moved) {
       onSelect(null)

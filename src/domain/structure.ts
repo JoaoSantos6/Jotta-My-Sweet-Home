@@ -2,12 +2,12 @@ import { axisSize, clamp, HALF_WALL, houseBounds, innerSize, nextId, sideLength,
 import type { House, Opening, Rect, Room, Side } from './house'
 import type { Point } from './furniture'
 import { placeOpenings } from './walls'
+import { fits, freeStretches, OPENING_MIN, replaceOpening } from './openings'
 
 /** Limites do vão interno do cômodo. */
 export const ROOM_MIN = 50
 export const ROOM_MAX = 3000
 const fitSize = (axis: number) => clamp(axis, axisSize(ROOM_MIN), axisSize(ROOM_MAX))
-export const OPENING_MIN = 40
 /** Distância em que a borda de um cômodo gruda na de outro. */
 const MAGNET = 10
 const NAME_MAX = 40
@@ -124,14 +124,19 @@ export interface OpeningChange {
   readonly width?: number
 }
 
+/** Muda lado, distância ou largura. Se não couber onde foi pedido, vai para o lugar livre mais perto ou fica como está. */
 export function updateOpening(house: House, id: string, change: OpeningChange): House {
-  return {
-    ...house,
-    openings: house.openings.map((opening) => {
-      const room = opening.id === id && house.rooms.find((r) => r.id === opening.roomId)
-      return room ? fitOpening({ ...opening, ...change }, room) : opening
-    }),
-  }
+  const current = house.openings.find((o) => o.id === id)
+  const room = current && house.rooms.find((r) => r.id === current.roomId)
+  if (!current || !room) return house
+  const next = fitOpening({ ...current, ...change }, room)
+  const free = freeStretches(house, room, next.side, id)
+  if (fits(free, next.offset, next.width)) return replaceOpening(house, next)
+  const offsets = free
+    .filter((s) => s.to - s.from >= next.width)
+    .map((s) => clamp(next.offset, s.from, s.to - next.width))
+    .toSorted((a, b) => Math.abs(a - next.offset) - Math.abs(b - next.offset))
+  return offsets[0] === undefined ? house : replaceOpening(house, { ...next, offset: offsets[0] })
 }
 
 export function removeOpening(house: House, id: string): House {

@@ -15,7 +15,7 @@ export interface PlacedOpening extends Wall {
   readonly opening: Opening
 }
 
-function edge(room: Rect, side: Side): Wall {
+export function roomEdge(room: Rect, side: Side): Wall {
   const horizontal = side === 'top' || side === 'bottom'
   const start = horizontal ? room.x : room.y
   const end = start + (horizontal ? room.width : room.depth)
@@ -31,7 +31,7 @@ function edge(room: Rect, side: Side): Wall {
 /** Une as bordas dos cômodos: borda compartilhada vira uma parede só. */
 export function computeWalls(house: House): Wall[] {
   const edges = house.rooms
-    .flatMap((room) => (['top', 'right', 'bottom', 'left'] as const).map((side) => edge(room, side)))
+    .flatMap((room) => (['top', 'right', 'bottom', 'left'] as const).map((side) => roomEdge(room, side)))
     .sort((a, b) => Number(a.horizontal) - Number(b.horizontal) || a.at - b.at || a.start - b.start)
 
   const walls: Wall[] = []
@@ -50,7 +50,7 @@ export function placeOpenings(house: House): PlacedOpening[] {
   return house.openings.flatMap((opening) => {
     const room = house.rooms.find((r) => r.id === opening.roomId)
     if (!room) return []
-    const wall = edge(room, opening.side)
+    const wall = roomEdge(room, opening.side)
     const start = wall.start + opening.offset
     return [{ ...wall, start, end: start + opening.width, opening }]
   })

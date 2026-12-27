@@ -40,7 +40,8 @@ test('encolher o cômodo mantém a abertura dentro do vão interno', () => {
 })
 
 test('abertura nunca passa do vão interno ao mudar lado, distância ou largura', () => {
-  const house = addOpening(sampleHouse, 'r3', 'window')
+  // Sem as outras aberturas, para medir só o limite das paredes.
+  const house = addOpening({ ...sampleHouse, openings: [] }, 'r3', 'window')
   const id = house.openings.at(-1)!.id
   expect(opening(updateOpening(house, id, { offset: 9999 }), id)).toMatchObject({ offset: 155, width: 120 })
   expect(opening(updateOpening(house, id, { width: 9999 }), id)).toMatchObject({ offset: 5, width: 270 })

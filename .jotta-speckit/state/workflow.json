@@ -2,8 +2,8 @@
   "spec": "SPEC-002",
   "current_task": "TASK-002.01",
   "next_task": "TASK-002.02",
-  "prevc_phase": "R",
+  "prevc_phase": "E",
   "difficulty": "medio",
   "plan_judge": "approved_with_suggestions",
-  "gates": { "qa": "pending", "perf": "n/a", "security": "n/a" }
+  "gates": { "qa": "warn", "perf": "n/a", "security": "n/a" }
 }

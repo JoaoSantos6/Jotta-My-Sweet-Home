@@ -7,6 +7,7 @@ import type { CatalogItem } from '../../domain/catalog'
 import { findConflicts } from '../../domain/conflicts'
 import { addFurniture } from '../../domain/furniture'
 import type { Point } from '../../domain/furniture'
+import type { House } from '../../domain/house'
 import { findRoomOverlaps } from '../../domain/structure'
 import { BackupPanel } from './BackupPanel'
 import { CatalogPanel } from './CatalogPanel'
@@ -28,6 +29,7 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
   const [mode, setMode] = useState<Mode>('furniture')
   const [selection, setSelection] = useState<Selection | null>(null)
   const [backingUp, setBackingUp] = useState(false)
+  const [preview, setPreview] = useState<{ house: House; selection: Selection } | null>(null)
   const center = useRef<(() => Point) | null>(null)
   const conflicts = useMemo(() => findConflicts(house), [house])
   const apply = (change: Parameters<HouseEditor['apply']>[0]) => editor.apply(change)
@@ -50,14 +52,17 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
   }
 
   function panel() {
-    const shared = { house, apply, onSelect: setSelection }
+    // Durante o arraste de uma abertura, o painel mostra como ela vai ficar.
+    const shown = preview?.house ?? house
+    const chosen = preview?.selection ?? selection
+    const shared = { house: shown, apply, onSelect: setSelection }
     // Se o item deixar de existir (remover, desfazer), volta ao painel do modo.
     if (mode === 'furniture') {
       const item = selection?.kind === 'furniture' && house.furniture.find((f) => f.id === selection.id)
       if (!item) return <CatalogPanel onAdd={add} />
       return <FurniturePanel item={item} conflicts={conflicts.get(item.id) ?? []} apply={apply} onSelect={selectFurniture} />
     }
-    const opening = selection?.kind === 'opening' && house.openings.find((o) => o.id === selection.id)
+    const opening = chosen?.kind === 'opening' && shown.openings.find((o) => o.id === chosen.id)
     if (opening) return <OpeningPanel {...shared} opening={opening} />
     const room = selection?.kind === 'room' && house.rooms.find((r) => r.id === selection.id)
     if (room) return <RoomPanel {...shared} room={room} warnings={findRoomOverlaps(house).get(room.id) ?? []} />
@@ -86,7 +91,7 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
         </p>
       )}
       {view === '2d' ? (
-        <Plan2D house={house} mode={mode} selection={selection} onSelect={setSelection} onChange={apply} centerRef={center}>
+        <Plan2D house={house} mode={mode} selection={selection} onSelect={setSelection} onChange={apply} onPreview={setPreview} centerRef={center}>
           <Switch
             label="O que editar"
             options={[['furniture', 'Móveis'], ['structure', 'Planta']]}
