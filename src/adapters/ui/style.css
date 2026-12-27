@@ -47,8 +47,7 @@ header {
 h1 { flex: 1; font-size: 18px; font-weight: 600; line-height: 1.15; }
 
 .stage { min-height: 0; flex: 1; position: relative; background: var(--plan); }
-.plan { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
-.fit { position: absolute; left: 12px; bottom: 12px; }
+.plan { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 
 .floor { fill: var(--floor); }
 .wall { fill: var(--chalk); }
@@ -85,3 +84,24 @@ h2 { font-size: 18px; font-weight: 600; }
 .field input { width: 100%; height: 44px; padding: 0 10px; font-size: 16px; color: var(--ink); background: var(--soft); border: 1px solid var(--line); border-radius: 8px; }
 .warning { font-size: 14px; line-height: 1.2; color: light-dark(#b3240a, #ff9d8a); font-weight: 600; }
 .warning:empty { display: none; }
+
+.tools { position: absolute; inset: 10px 12px auto; display: flex; gap: 8px; pointer-events: none; }
+.tools > * { pointer-events: auto; }
+.fit { order: 1; margin-left: auto; min-height: 50px; }
+.switch { display: flex; padding: 3px; border-radius: 10px; background: var(--paper); }
+.switch button { border-color: transparent; }
+.switch [aria-pressed='true'] { background: var(--plan); }
+.hint { font-size: 14px; color: var(--muted); }
+.soft { background: var(--soft); }
+.tight { gap: 6px; }
+.tight > * { padding: 0 4px; }
+
+/* No modo Planta, os móveis ficam só como referência. */
+.hit { fill: transparent; pointer-events: none; }
+.structure .furniture { opacity: 0.35; pointer-events: none; }
+.structure .hit { pointer-events: all; cursor: pointer; }
+.structure .floor { cursor: grab; }
+.structure .floor.conflict { fill: color-mix(in srgb, var(--alert) 55%, var(--floor)); }
+.structure .floor.selected { fill: #5f95f0; }
+.structure .selected path { stroke: var(--accent); stroke-width: 5; }
+.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

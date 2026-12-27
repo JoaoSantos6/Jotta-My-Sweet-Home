@@ -6,25 +6,32 @@ import type { PlacedOpening } from '../../domain/walls'
 const box = (r: Rect) => ({ x: r.x, y: r.y, width: r.width, height: r.depth })
 
 /** Pisos dos cômodos. */
-export function Floors({ house }: { house: House }) {
-  return house.rooms.map((room) => <rect key={room.id} className="floor" data-room={room.id} {...box(room)} />)
+export function Floors({ house, selected, warned }: { house: House; selected?: string; warned: ReadonlyMap<string, unknown> }) {
+  return house.rooms.map((room) => (
+    <rect
+      key={room.id}
+      className={['floor', room.id === selected && 'selected', warned.has(room.id) && 'conflict'].filter(Boolean).join(' ')}
+      data-room={room.id}
+      {...box(room)}
+    />
+  ))
 }
 
 /** Paredes, portas e janelas. */
-export function Walls({ house }: { house: House }) {
+export function Walls({ house, scale, selected }: { house: House; scale: number; selected?: string }) {
   return (
     <g className="walls">
       {computeWalls(house).map((wall) => (
         <rect key={`${wall.horizontal}${wall.at}/${wall.start}`} className="wall" {...box(wallRect(wall))} />
       ))}
       {placeOpenings(house).map((placed) => (
-        <OpeningSymbol key={placed.opening.id} placed={placed} />
+        <OpeningSymbol key={placed.opening.id} placed={placed} touch={44 / scale} selected={placed.opening.id === selected} />
       ))}
     </g>
   )
 }
 
-function OpeningSymbol({ placed }: { placed: PlacedOpening }) {
+function OpeningSymbol({ placed, touch, selected }: { placed: PlacedOpening; touch: number; selected: boolean }) {
   const { opening, horizontal, at, start } = placed
   const w = opening.width
   const half = WALL_THICKNESS / 2
@@ -33,13 +40,15 @@ function OpeningSymbol({ placed }: { placed: PlacedOpening }) {
   // A porta abre para dentro do cômodo a que pertence.
   const inward = opening.side === 'top' || opening.side === 'left' ? 1 : -1
   return (
-    <g transform={transform} className={opening.kind} data-opening={opening.id}>
+    <g transform={transform} className={selected ? `${opening.kind} selected` : opening.kind} data-opening={opening.id}>
       <rect className="gap" x={0} y={-half} width={w} height={WALL_THICKNESS} />
       {opening.kind === 'door' ? (
         <path d={`M0 0V${w * inward}A${w} ${w} 0 0 ${inward > 0 ? 0 : 1} ${w} 0`} />
       ) : (
         <path d={`M0 ${-half}H${w}M0 0H${w}M0 ${half}H${w}`} />
       )}
+      {/* Área de toque de 44 px, seja qual for o zoom. */}
+      <rect className="hit" x={(w - Math.max(w, touch)) / 2} y={-touch / 2} width={Math.max(w, touch)} height={touch} />
     </g>
   )
 }

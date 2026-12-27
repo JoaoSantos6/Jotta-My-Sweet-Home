@@ -14,7 +14,9 @@ interface Camera extends Point {
 
 const MIN_SCALE = 0.05
 const MAX_SCALE = 4
-const PADDING = 28
+const PADDING = 24
+/** Faixa de botões sobre o alto da planta. */
+const TOOLBAR = 62
 
 export function useViewport(ref: RefObject<SVGSVGElement | null>, bounds: Rect | null) {
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -23,11 +25,12 @@ export function useViewport(ref: RefObject<SVGSVGElement | null>, bounds: Rect |
 
   const fitTo = useCallback((area: Rect | null, width: number, height: number) => {
     const target = area ?? { x: 0, y: 0, width: 500, depth: 500 }
-    const scale = Math.min((width - PADDING * 2) / target.width, (height - PADDING * 2) / target.depth)
+    const scale = Math.min((width - PADDING * 2) / target.width, (height - TOOLBAR - PADDING) / target.depth)
+    const fitted = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale))
     setCamera({
       x: target.x + target.width / 2,
-      y: target.y + target.depth / 2,
-      scale: Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale)),
+      y: target.y + target.depth / 2 - (TOOLBAR - PADDING) / 2 / fitted,
+      scale: fitted,
     })
   }, [])
 

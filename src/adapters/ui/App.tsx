@@ -6,14 +6,18 @@ import type { CatalogItem } from '../../domain/catalog'
 import { findConflicts } from '../../domain/conflicts'
 import { addFurniture } from '../../domain/furniture'
 import type { Point } from '../../domain/furniture'
+import { findRoomOverlaps } from '../../domain/structure'
 import { CatalogPanel } from './CatalogPanel'
 import { FurniturePanel } from './FurniturePanel'
 import { Plan2D } from './Plan2D'
-import type { Selection } from './selection'
+import type { Mode, Selection } from './selection'
+import { UndoIcon } from './icons'
+import { OpeningPanel, RoomPanel, StructurePanel } from './StructurePanel'
 import './style.css'
 
 export function App({ editor }: { editor: HouseEditor }) {
   const { house, canUndo, canRedo, saving } = useSyncExternalStore(editor.subscribe, editor.getState)
+  const [mode, setMode] = useState<Mode>('furniture')
   const [selection, setSelection] = useState<Selection | null>(null)
   const center = useRef<(() => Point) | null>(null)
   const conflicts = useMemo(() => findConflicts(house), [house])
@@ -36,8 +40,20 @@ export function App({ editor }: { editor: HouseEditor }) {
     selectFurniture(apply((h) => addFurniture(h, item, at)).furniture.at(-1)?.id ?? null)
   }
 
-  // Some sozinha se o item deixar de existir (remover, desfazer).
-  const item = selection && house.furniture.find((f) => f.id === selection.id)
+  function panel() {
+    const shared = { house, apply, onSelect: setSelection }
+    // Se o item deixar de existir (remover, desfazer), volta ao painel do modo.
+    if (mode === 'furniture') {
+      const item = selection?.kind === 'furniture' && house.furniture.find((f) => f.id === selection.id)
+      if (!item) return <CatalogPanel onAdd={add} />
+      return <FurniturePanel item={item} conflicts={conflicts.get(item.id) ?? []} apply={apply} onSelect={selectFurniture} />
+    }
+    const opening = selection?.kind === 'opening' && house.openings.find((o) => o.id === selection.id)
+    if (opening) return <OpeningPanel {...shared} opening={opening} />
+    const room = selection?.kind === 'room' && house.rooms.find((r) => r.id === selection.id)
+    if (room) return <RoomPanel {...shared} room={room} warnings={findRoomOverlaps(house).get(room.id) ?? []} />
+    return <StructurePanel {...shared} />
+  }
 
   return (
     <div className="app">
@@ -55,22 +71,16 @@ export function App({ editor }: { editor: HouseEditor }) {
           Este aparelho não está salvando as mudanças. Elas se perdem ao fechar.
         </p>
       )}
-      <Plan2D house={house} selection={selection} onSelect={setSelection} onChange={apply} centerRef={center} />
-      <div className="panel">
-        {item ? (
-          <FurniturePanel item={item} conflicts={conflicts.get(item.id) ?? []} apply={apply} onSelect={selectFurniture} />
-        ) : (
-          <CatalogPanel onAdd={add} />
-        )}
-      </div>
+      <Plan2D house={house} mode={mode} selection={selection} onSelect={setSelection} onChange={apply} centerRef={center}>
+        <div className="switch" role="group" aria-label="O que editar">
+          {([['furniture', 'Móveis'], ['structure', 'Planta']] as const).map(([id, name]) => (
+            <button key={id} aria-pressed={mode === id} onClick={() => { setMode(id); setSelection(null) }}>
+              {name}
+            </button>
+          ))}
+        </div>
+      </Plan2D>
+      <div className="panel">{panel()}</div>
     </div>
-  )
-}
-
-function UndoIcon({ flip = false }: { flip?: boolean }) {
-  return (
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" style={flip ? { transform: 'scaleX(-1)' } : undefined}>
-      <path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3" />
-    </svg>
   )
 }

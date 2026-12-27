@@ -1,6 +1,6 @@
 import { duplicateFurniture, removeFurniture, resizeFurniture, rotateFurniture } from '../../domain/furniture'
 import type { Furniture, House } from '../../domain/house'
-import { NumberField } from './NumberField'
+import { NumberField } from './fields'
 
 interface Props {
   item: Furniture

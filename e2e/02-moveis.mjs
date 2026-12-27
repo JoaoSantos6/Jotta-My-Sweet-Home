@@ -29,12 +29,17 @@ check((await count()) === before, 'remover apaga o móvel')
 
 const start = await box('m21')
 const [x, y] = middle(start)
-// Encaixe de 5 cm: tolera até 2,5 cm de diferença, em pixels.
-const slack = 3 * Number(await page.locator('.plan > g').getAttribute('data-scale'))
-const near = (a, b) => Math.abs(a - b) <= slack
+const position = async () => (await page.locator('[data-furniture=m21]').getAttribute('transform')).match(/-?[\d.]+/g).map(Number)
+const scale = Number(await page.locator('.plan > g').getAttribute('data-scale'))
+const from = await position()
 await touch(page, [[[x, y], [x + 30, y + 40]]])
+const to = await position()
 const moved = await box('m21')
-check(near(moved.x - start.x, 30) && near(moved.y - start.y, 40), 'o primeiro arraste segue o dedo, sem saltar')
+// Em cm, com folga de meio encaixe.
+check(
+  Math.abs(to[0] - from[0] - 30 / scale) <= 2.6 && Math.abs(to[1] - from[1] - 40 / scale) <= 2.6,
+  'o primeiro arraste segue o dedo, sem saltar',
+)
 await button('Desfazer').click()
 check(Math.abs((await box('m21')).x - start.x) < 1, 'um toque em desfazer desfaz o arraste inteiro')
 await button('Refazer').click()

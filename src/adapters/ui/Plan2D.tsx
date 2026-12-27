@@ -1,27 +1,32 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { findConflicts } from '../../domain/conflicts'
 import { moveFurniture } from '../../domain/furniture'
 import type { Point } from '../../domain/furniture'
 import { houseBounds } from '../../domain/house'
 import type { House } from '../../domain/house'
+import { findRoomOverlaps, moveRoom } from '../../domain/structure'
+import { FitButton } from './icons'
 import { FurnitureSymbol } from './FurnitureSymbol'
-import type { Selection } from './selection'
+import type { Mode, Selection } from './selection'
 import { Floors, RoomLabels, Walls } from './Structure2D'
 import { useViewport } from './useViewport'
 
 interface Props {
   house: House
+  mode: Mode
   selection: Selection | null
   onSelect(selection: Selection | null): void
   onChange(change: (house: House) => House): void
   /** Preenchido com uma função que diz qual ponto da casa está no centro da tela. */
   centerRef: RefObject<(() => Point) | null>
+  /** Controles que ficam sobre a planta. */
+  children?: ReactNode
 }
 
 interface Drag {
   readonly target: Selection
-  /** Do dedo até o centro do móvel, em cm. */
+  /** Do dedo até a posição do item, em cm. */
   readonly grab: Point
   readonly to: Point | null
 }
@@ -29,9 +34,13 @@ interface Drag {
 /** Um toque trêmulo não é arraste. */
 const DRAG_THRESHOLD = 6
 
-const move = (house: House, { target, to }: Drag): House => (to ? moveFurniture(house, target.id, to) : house)
+function move(house: House, { target, to }: Drag): House {
+  if (!to) return house
+  if (target.kind === 'furniture') return moveFurniture(house, target.id, to)
+  return target.kind === 'room' ? moveRoom(house, target.id, to) : house
+}
 
-export function Plan2D({ house, selection, onSelect, onChange, centerRef }: Props) {
+export function Plan2D({ house, mode, selection, onSelect, onChange, centerRef, children }: Props) {
   const svg = useRef<SVGSVGElement>(null)
   const bounds = useMemo(() => houseBounds(house), [house])
   const view = useViewport(svg, bounds)
@@ -42,6 +51,7 @@ export function Plan2D({ house, selection, onSelect, onChange, centerRef }: Prop
   // Durante o arraste mostra a casa "como ficaria"; só vira mudança ao soltar.
   const shown = useMemo(() => (drag ? move(house, drag) : house), [house, drag])
   const conflicts = useMemo(() => findConflicts(shown), [shown])
+  const overlaps = useMemo(() => findRoomOverlaps(shown), [shown])
   // Tapetes ficam por baixo dos outros móveis.
   const furniture = useMemo(
     () => shown.furniture.toSorted((a, b) => Number(b.type === 'rug') - Number(a.type === 'rug')),
@@ -63,12 +73,30 @@ export function Plan2D({ house, selection, onSelect, onChange, centerRef }: Prop
     return () => el.removeEventListener('wheel', onWheel)
   }, [])
 
+  // Cômodo criado ou removido (também ao desfazer): mostra a casa toda de novo.
+  const roomCount = useRef(house.rooms.length)
+  useEffect(() => {
+    if (roomCount.current === house.rooms.length) return
+    roomCount.current = house.rooms.length
+    view.fit()
+  })
+
   function targetOf(e: React.PointerEvent): Drag | null {
-    const id = (e.target as Element).closest<SVGElement>('[data-furniture]')?.dataset.furniture
-    const item = house.furniture.find((f) => f.id === id)
-    if (!item) return null
+    const { furniture: furnitureId, room: roomId, opening: openingId } =
+      (e.target as Element).closest<SVGElement>('[data-furniture],[data-room],[data-opening]')?.dataset ?? {}
     const p = view.toHouse(e.clientX, e.clientY)
-    return { target: { kind: 'furniture', id: item.id }, grab: { x: item.x - p.x, y: item.y - p.y }, to: null }
+    const grabbing = (kind: Selection['kind'], item: Point & { id: string }): Drag => ({
+      target: { kind, id: item.id },
+      grab: { x: item.x - p.x, y: item.y - p.y },
+      to: null,
+    })
+    if (mode === 'furniture') {
+      const item = house.furniture.find((f) => f.id === furnitureId)
+      return item ? grabbing('furniture', item) : null
+    }
+    if (openingId) return grabbing('opening', { id: openingId, ...p })
+    const room = house.rooms.find((r) => r.id === roomId)
+    return room ? grabbing('room', room) : null
   }
 
   function onPointerDown(e: React.PointerEvent) {
@@ -130,11 +158,13 @@ export function Plan2D({ house, selection, onSelect, onChange, centerRef }: Prop
     setDrag(null)
   }
 
+  const active = drag?.target ?? selection
+
   return (
     <div className="stage">
       <svg
         ref={svg}
-        className="plan"
+        className={`plan ${mode}`}
         role="img"
         aria-label="Planta da casa"
         onPointerDown={onPointerDown}
@@ -143,8 +173,8 @@ export function Plan2D({ house, selection, onSelect, onChange, centerRef }: Prop
         onPointerCancel={onPointerCancel}
       >
         <g transform={view.transform} data-scale={view.camera.scale}>
-          <Floors house={shown} />
-          <Walls house={shown} />
+          <Floors house={shown} selected={active?.kind === 'room' ? active.id : undefined} warned={overlaps} />
+          <Walls house={shown} scale={view.camera.scale} selected={active?.kind === 'opening' ? active.id : undefined} />
           {furniture.map((f) => (
             <g
               key={f.id}
@@ -152,7 +182,7 @@ export function Plan2D({ house, selection, onSelect, onChange, centerRef }: Prop
               className={[
                 'furniture',
                 f.type,
-                (drag?.target ?? selection)?.id === f.id && 'selected',
+                active?.id === f.id && 'selected',
                 conflicts.has(f.id) && 'conflict',
               ].filter(Boolean).join(' ')}
               transform={`translate(${f.x} ${f.y}) rotate(${f.rotation})`}
@@ -163,9 +193,10 @@ export function Plan2D({ house, selection, onSelect, onChange, centerRef }: Prop
           <RoomLabels house={shown} scale={view.camera.scale} />
         </g>
       </svg>
-      <button className="fit" onClick={view.fit}>
-        Enquadrar
-      </button>
+      <div className="tools">
+        <FitButton onClick={view.fit} />
+        {children}
+      </div>
     </div>
   )
 }
