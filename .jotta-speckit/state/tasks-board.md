@@ -1,13 +1,15 @@
 # Task Board — SPEC-001
 
 ## 🔄 Tarefa Atual
-- TASK-001.05 — Backup e publicacao
+- TASK-002.01 — Arrastar portas e janelas (aguarda Juiz e revisão do usuário)
 
 ## ⏭️ Próxima Tarefa
-_(nenhuma)_
+- TASK-002.02 — Colocar porta e janela com um toque
 
 ## 📋 Backlog
-_(nenhuma)_
+- TASK-002.03 — Tirar a parede entre comodos
+- TASK-002.04 — Juntar pedacos num comodo so
+- TASK-001.05 — Backup e publicacao (código pronto; falta ligar o GitHub Pages)
 
 ## ✅ Concluídas
 - [x] TASK-001.01 — Ver a casa em 2D (aprovada pelo QA em 2026-12-27)
