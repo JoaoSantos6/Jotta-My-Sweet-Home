@@ -7,7 +7,8 @@ import type { CatalogItem } from '../../domain/catalog'
 import { findConflicts } from '../../domain/conflicts'
 import { addFurniture } from '../../domain/furniture'
 import type { Point } from '../../domain/furniture'
-import type { House } from '../../domain/house'
+import type { House, Opening } from '../../domain/house'
+import { placeOpening } from '../../domain/openings'
 import { findRoomOverlaps } from '../../domain/structure'
 import { BackupPanel } from './BackupPanel'
 import { CatalogPanel } from './CatalogPanel'
@@ -15,7 +16,7 @@ import { FurniturePanel } from './FurniturePanel'
 import { Plan2D } from './Plan2D'
 import type { Mode, Selection } from './selection'
 import { BackupIcon, UndoIcon } from './icons'
-import { OpeningPanel, RoomPanel, StructurePanel } from './StructurePanel'
+import { OpeningPanel, RoomPanel, StructurePanel, PlacingPanel } from './StructurePanel'
 import './style.css'
 
 type View = '2d' | '3d'
@@ -30,6 +31,7 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
   const [selection, setSelection] = useState<Selection | null>(null)
   const [backingUp, setBackingUp] = useState(false)
   const [preview, setPreview] = useState<{ house: House; selection: Selection } | null>(null)
+  const [placing, setPlacing] = useState<{ kind: Opening['kind']; error?: string } | null>(null)
   const center = useRef<(() => Point) | null>(null)
   const conflicts = useMemo(() => findConflicts(house), [house])
   const apply = (change: Parameters<HouseEditor['apply']>[0]) => editor.apply(change)
@@ -51,7 +53,21 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
     selectFurniture(apply((h) => addFurniture(h, item, at)).furniture.at(-1)?.id ?? null)
   }
 
+  const askPlace = (kind: Opening['kind']) => {
+    setPlacing({ kind })
+  }
+
+  function place(at: Point, reach: number) {
+    if (!placing) return
+    const result = placeOpening(house, placing.kind, at, reach)
+    if ('error' in result) return setPlacing({ ...placing, error: result.error })
+    apply(() => result.house)
+    setPlacing(null)
+    setSelection({ kind: 'opening', id: result.id })
+  }
+
   function panel() {
+    if (placing) return <PlacingPanel {...placing} onCancel={() => setPlacing(null)} />
     // Durante o arraste de uma abertura, o painel mostra como ela vai ficar.
     const shown = preview?.house ?? house
     const chosen = preview?.selection ?? selection
@@ -65,17 +81,21 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
     const opening = chosen?.kind === 'opening' && shown.openings.find((o) => o.id === chosen.id)
     if (opening) return <OpeningPanel {...shared} opening={opening} />
     const room = selection?.kind === 'room' && house.rooms.find((r) => r.id === selection.id)
-    if (room) return <RoomPanel {...shared} room={room} warnings={findRoomOverlaps(house).get(room.id) ?? []} />
-    return <StructurePanel {...shared} />
+    if (room) return <RoomPanel {...shared} onPlace={askPlace} room={room} warnings={findRoomOverlaps(house).get(room.id) ?? []} />
+    return <StructurePanel {...shared} onPlace={askPlace} />
   }
 
-  const viewSwitch = <Switch<View> label="Visualização" options={[['2d', '2D'], ['3d', '3D']]} value={view} onChange={setView} />
+  const changeView = (next: View) => {
+    setView(next)
+    setPlacing(null)
+  }
+  const viewSwitch = <Switch<View> label="Visualização" options={[['2d', '2D'], ['3d', '3D']]} value={view} onChange={changeView} />
 
   return (
     <div className={`app view-${view}`}>
       <header>
         <h1>Jotta my sweet home</h1>
-        <button aria-label="Backup" aria-pressed={backingUp} onClick={() => setBackingUp(!backingUp)}>
+        <button aria-label="Backup" aria-pressed={backingUp} onClick={() => { setBackingUp(!backingUp); setPlacing(null) }}>
           <BackupIcon />
         </button>
         <button aria-label="Desfazer" disabled={!canUndo} onClick={() => editor.undo()}>
@@ -91,12 +111,12 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
         </p>
       )}
       {view === '2d' ? (
-        <Plan2D house={house} mode={mode} selection={selection} onSelect={setSelection} onChange={apply} onPreview={setPreview} centerRef={center}>
+        <Plan2D house={house} mode={mode} selection={selection} onSelect={setSelection} onChange={apply} onPreview={setPreview} placing={placing !== null} onPlace={place} centerRef={center}>
           <Switch
             label="O que editar"
             options={[['furniture', 'Móveis'], ['structure', 'Planta']]}
             value={mode}
-            onChange={(next) => { setMode(next); setSelection(null) }}
+            onChange={(next) => { setMode(next); setSelection(null); setPlacing(null) }}
           />
           {viewSwitch}
         </Plan2D>

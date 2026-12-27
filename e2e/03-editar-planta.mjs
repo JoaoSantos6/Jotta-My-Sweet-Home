@@ -31,9 +31,15 @@ check(Math.abs(top - 120 / scale) <= 10.5 && (await attr('r6', 'x')) === 700, `a
 await button('Desfazer').click()
 check((await attr('r6', 'y')) === 0, 'desfazer volta o cômodo')
 
+/** Depois de "+ Porta" ou "+ Janela": toca no meio da parede de cima do cômodo. */
+const tapTopWall = async (id) => {
+  const b = await page.locator(`[data-room=${id}]`).boundingBox()
+  await page.touchscreen.tap(b.x + b.width / 2, b.y + 2)
+}
 const openings = () => page.locator('.plan [data-opening]').count()
 const before = await openings()
 await button('+ Porta').click()
+await tapTopWall('r6')
 check((await openings()) === before + 1, 'adiciona porta')
 await button('Direita').click()
 await type('Largura (cm)', '9999')
@@ -44,6 +50,7 @@ check((await page.getByLabel('Do canto de cima (cm)').inputValue()) === '30', 'm
 await button('Remover').click()
 check((await openings()) === before, 'remove a porta')
 await button('+ Janela').click()
+await tapTopWall('r6')
 check((await openings()) === before + 1, 'adiciona janela')
 await button('Concluir').click()
 await page.locator('[data-opening=o6] .hit').tap()

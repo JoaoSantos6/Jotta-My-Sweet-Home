@@ -1,4 +1,4 @@
-import { clamp, HALF_WALL, sideLength, SNAP } from './house'
+import { clamp, HALF_WALL, nextId, sideLength, SNAP } from './house'
 import type { House, Opening, Room, Side } from './house'
 import type { Point } from './furniture'
 import { computeWalls, placeOpenings, roomEdge } from './walls'
@@ -99,3 +99,23 @@ export const replaceOpening = (house: House, opening: Opening): House => ({
   ...house,
   openings: house.openings.map((o) => (o.id === opening.id ? opening : o)),
 })
+
+const DOOR_WIDTH = 80
+const WINDOW_WIDTH = 120
+
+export type Placement = { readonly house: House; readonly id: string } | { readonly error: string }
+
+/** Cria a abertura onde o dedo tocou, a até `reach` cm de uma parede, encolhendo para caber. */
+export function placeOpening(house: House, kind: Opening['kind'], p: Point, reach: number): Placement {
+  const near = nearestSide(house, p)
+  if (!near || near.distance > reach) return { error: 'Toque em cima de uma parede.' }
+  const { room, side, along } = near
+  const stretch = freeStretches(house, room, side).find((s) => along >= s.from - HALF_WALL && along <= s.to + HALF_WALL)
+  if (!stretch || stretch.to - stretch.from < OPENING_MIN) {
+    return { error: `Aqui não cabe: escolha um trecho livre de parede com pelo menos ${OPENING_MIN} cm.` }
+  }
+  const width = Math.min(kind === 'door' ? DOOR_WIDTH : WINDOW_WIDTH, stretch.to - stretch.from)
+  const offset = clamp(snapOffset(along - width / 2), stretch.from, stretch.to - width)
+  const id = nextId('o', house.openings)
+  return { house: { ...house, openings: [...house.openings, { id, kind, roomId: room.id, side, offset, width }] }, id }
+}

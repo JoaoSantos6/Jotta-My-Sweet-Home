@@ -1,7 +1,6 @@
-import { axisSize, clamp, HALF_WALL, houseBounds, innerSize, nextId, sideLength, snap, SNAP } from './house'
+import { axisSize, clamp, HALF_WALL, houseBounds, innerSize, nextId, sideLength, snap } from './house'
 import type { House, Opening, Rect, Room, Side } from './house'
 import type { Point } from './furniture'
-import { placeOpenings } from './walls'
 import { fits, freeStretches, OPENING_MIN, replaceOpening } from './openings'
 
 /** Limites do vão interno do cômodo. */
@@ -91,33 +90,7 @@ export function removeRoom(house: House, id: string): House {
   }
 }
 
-/** A abertura cairia em cima de outra na mesma parede, mesmo que seja do cômodo vizinho? */
-function isBlocked(house: House, opening: Opening): boolean {
-  const [placed] = placeOpenings({ ...house, openings: [opening] })
-  if (!placed) return true
-  return placeOpenings(house).some(
-    (o) => o.horizontal === placed.horizontal && o.at === placed.at && o.start < placed.end && placed.start < o.end,
-  )
-}
-
 /** Cria a abertura no lugar livre mais perto do meio de um lado do cômodo. */
-export function addOpening(house: House, roomId: string, kind: Opening['kind']): House {
-  const room = house.rooms.find((r) => r.id === roomId)
-  if (!room) return house
-  const width = kind === 'door' ? 80 : 120
-  const id = nextId('o', house.openings)
-  const candidates = (['top', 'right', 'bottom', 'left'] as const).flatMap((side) => {
-    const free = Math.max(0, innerSize(sideLength(room, side)) - width)
-    const middle = snap(free / 2)
-    return Array.from({ length: Math.floor(free / SNAP) + 1 }, (_, i) => i * SNAP)
-      .toSorted((a, b) => Math.abs(a - middle) - Math.abs(b - middle))
-      .map((distance) => fitOpening({ id, kind, roomId, side, offset: HALF_WALL + distance, width }, room))
-  })
-  // Sem lugar livre, entra assim mesmo e o usuário ajusta.
-  const opening = candidates.find((candidate) => !isBlocked(house, candidate)) ?? candidates[0]!
-  return { ...house, openings: [...house.openings, opening] }
-}
-
 export interface OpeningChange {
   readonly side?: Side
   readonly offset?: number

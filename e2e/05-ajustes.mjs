@@ -50,9 +50,15 @@ check((await smallFont()) === 0, 'campos com fonte de 16 px ou mais')
 // "+ Janela", canto interno e limite de largura
 await type('Profund. (cm)', '300')
 check((await page.locator('.labels').textContent()).includes('3,00 m × 3,00 m'), 'rótulo mostra o vão interno')
+/** Depois de "+ Porta" ou "+ Janela": toca no meio da parede de cima do cômodo. */
+const tapTopWall = async (id) => {
+  const b = await page.locator(`[data-room=${id}]`).boundingBox()
+  await page.touchscreen.tap(b.x + b.width / 2, b.y + 2)
+}
 const openings = () => page.locator('.plan [data-opening]').count()
 const before = await openings()
 await button('+ Janela').click()
+await tapTopWall('r6')
 check((await openings()) === before + 1, '"+ Janela" adiciona uma janela')
 await type('Da esquerda (cm)', '0')
 const door = page.locator(`[data-opening=o${before + 1}]`)

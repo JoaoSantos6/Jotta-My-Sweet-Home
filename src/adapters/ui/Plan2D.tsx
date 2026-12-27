@@ -21,6 +21,10 @@ interface Props {
   onChange(change: (house: House) => House): void
   /** A casa "como ficaria" enquanto uma abertura é arrastada, para o painel acompanhar. */
   onPreview(preview: { house: House; selection: Selection } | null): void
+  /** Se há uma abertura esperando o toque que diz onde ela vai. */
+  placing: boolean
+  /** Ponto tocado na casa e o alcance, em cm, que corresponde a 22 px da tela. */
+  onPlace(point: Point, reach: number): void
   /** Preenchido com uma função que diz qual ponto da casa está no centro da tela. */
   centerRef: RefObject<(() => Point) | null>
   /** Controles que ficam sobre a planta. */
@@ -36,6 +40,7 @@ interface Drag {
 
 /** Um toque trêmulo não é arraste. */
 const DRAG_THRESHOLD = 6
+const TAP_REACH = 22
 
 /** `drop`: ao soltar, a abertura só vai para onde cabe. */
 function move(house: House, { target, to }: Drag, drop = false): House {
@@ -46,7 +51,7 @@ function move(house: House, { target, to }: Drag, drop = false): House {
   return spot && (spot.valid || !drop) ? replaceOpening(house, spot.opening) : house
 }
 
-export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, centerRef, children }: Props) {
+export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, placing, onPlace, centerRef, children }: Props) {
   const svg = useRef<SVGSVGElement>(null)
   const bounds = useMemo(() => houseBounds(house), [house])
   const view = useViewport(svg, bounds)
@@ -127,7 +132,8 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, 
       return
     }
     pressed.current = { at, moved: false }
-    updateDrag(targetOf(e))
+    // Colocando uma abertura, o dedo só toca ou move a vista.
+    updateDrag(placing ? null : targetOf(e))
   }
 
   function onPointerMove(e: React.PointerEvent) {
@@ -162,7 +168,8 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, 
       if (drag.to) onChange((h) => move(h, drag, true))
       onSelect(drag.target)
     } else if (pressed.current && !pressed.current.moved) {
-      onSelect(null)
+      if (placing) onPlace(view.toHouse(e.clientX, e.clientY), TAP_REACH / view.camera.scale)
+      else onSelect(null)
     }
     pressed.current = null
     updateDrag(null)

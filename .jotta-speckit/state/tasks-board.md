@@ -18,3 +18,4 @@
 - [x] TASK-001.04 — Ver a casa em 3D (aprovada pelo QA em 2026-12-27)
 - [x] TASK-001.06 — Ajustes da revisao (aprovada pelo QA em 2026-12-27)
 - [x] TASK-001.06 — Ajustes da revisao (aprovada pelo QA em 2026-12-27)
+- [x] TASK-002.01 — Arrastar portas e janelas (aprovada pelo QA em 2026-12-27)

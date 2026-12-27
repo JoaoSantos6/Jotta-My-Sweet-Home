@@ -1,15 +1,23 @@
+import { placeOpening } from './openings'
 import { expect, test } from 'vitest'
 import { MemoryRepository } from '../adapters/storage/memory-repository'
 import { HouseEditor } from '../application/house-editor'
-import type { House } from './house'
+import type { House, Opening } from './house'
 import { sampleHouse } from './sample-house'
 import { placeOpenings } from './walls'
 import {
-  addOpening, addRoom, emptyHouse, findRoomOverlaps, moveRoom, normalizeHouse, removeOpening, removeRoom, renameRoom, resizeRoom, updateOpening,
+  addRoom, emptyHouse, findRoomOverlaps, moveRoom, normalizeHouse, removeOpening, removeRoom, renameRoom, resizeRoom, updateOpening,
 } from './structure'
 
 const room = (house: House, id: string) => house.rooms.find((r) => r.id === id)!
 const opening = (house: House, id: string) => house.openings.find((o) => o.id === id)!
+
+/** Toca no ponto para criar a abertura; falha o teste se não couber. */
+function add(house: House, kind: Opening['kind'], x: number, y: number): House {
+  const result = placeOpening(house, kind, { x, y }, 20)
+  if ('error' in result) throw new Error(result.error)
+  return result.house
+}
 
 test('cômodo novo nasce ao lado da casa, sem sobrepor; em casa vazia, na origem', () => {
   const house = addRoom(sampleHouse)
@@ -41,7 +49,7 @@ test('encolher o cômodo mantém a abertura dentro do vão interno', () => {
 
 test('abertura nunca passa do vão interno ao mudar lado, distância ou largura', () => {
   // Sem as outras aberturas, para medir só o limite das paredes.
-  const house = addOpening({ ...sampleHouse, openings: [] }, 'r3', 'window')
+  const house = add({ ...sampleHouse, openings: [] }, 'window', 560, 250)
   const id = house.openings.at(-1)!.id
   expect(opening(updateOpening(house, id, { offset: 9999 }), id)).toMatchObject({ offset: 155, width: 120 })
   expect(opening(updateOpening(house, id, { width: 9999 }), id)).toMatchObject({ offset: 5, width: 270 })
@@ -60,7 +68,8 @@ test('casa salva com medida fora dos limites é ajustada ao abrir', () => {
 
 test('aberturas novas não caem em cima de outras, nem das do cômodo vizinho', () => {
   let house = sampleHouse
-  for (let i = 0; i < 6; i++) house = addOpening(house, 'r1', 'door')
+  const taps = [[50, 395], [140, 395], [5, 200], [5, 320], [50, 5], [415, 200]] as const
+  for (const [x, y] of taps) house = add(house, 'door', x, y)
   const placed = placeOpenings(house)
   expect(placed).toHaveLength(sampleHouse.openings.length + 6)
   placed.forEach((a, i) => {
@@ -92,7 +101,7 @@ test('toda operação da planta pode ser desfeita e refeita', async () => {
     (h) => moveRoom(h, 'r1', { x: -200, y: -200 }),
     (h) => resizeRoom(h, 'r1', { width: 500 }),
     (h) => removeRoom(h, 'r1'),
-    (h) => addOpening(h, 'r1', 'door'),
+    (h) => add(h, 'door', 200, 395),
     (h) => updateOpening(h, 'o1', { side: 'bottom' }),
     (h) => removeOpening(h, 'o1'),
     () => emptyHouse,

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { axisSize, HALF_WALL, innerSize } from '../../domain/house'
 import type { House, Opening, Room, Side } from '../../domain/house'
 import {
-  addOpening, addRoom, emptyHouse, removeOpening, removeRoom, renameRoom, resizeRoom, updateOpening,
+  addRoom, emptyHouse, removeOpening, removeRoom, renameRoom, resizeRoom, updateOpening,
 } from '../../domain/structure'
 import { NumberField, TextField } from './fields'
 import type { Selection } from './selection'
@@ -17,7 +17,31 @@ const SIDES: readonly [Side, string][] = [['top', 'Cima'], ['right', 'Direita'],
 const sideName = (side: Side) => SIDES.find(([s]) => s === side)?.[1] ?? ''
 const kindName = (opening: Opening) => (opening.kind === 'door' ? 'Porta' : 'Janela')
 
-export function StructurePanel({ house, apply, onSelect }: Shared) {
+type AskPlace = { onPlace(kind: Opening['kind']): void }
+
+function OpeningButtons({ onPlace, disabled }: AskPlace & { disabled?: boolean }) {
+  return (
+    <>
+      <button disabled={disabled} onClick={() => onPlace('door')}>+ Porta</button>
+      <button disabled={disabled} onClick={() => onPlace('window')}>+ Janela</button>
+    </>
+  )
+}
+
+/** Enquanto espera o toque na parede. */
+export function PlacingPanel({ kind, error, onCancel }: { kind: Opening['kind']; error?: string; onCancel(): void }) {
+  return (
+    <section aria-label="Colocar na parede">
+      <div className="row">
+        <div className="title"><h2>Toque na parede onde quer a {kind === 'door' ? 'porta' : 'janela'}</h2></div>
+        <button onClick={onCancel}>Cancelar</button>
+      </div>
+      <p className="row hint" role="status">{error && <span className="warning">{error}</span>}</p>
+    </section>
+  )
+}
+
+export function StructurePanel({ house, apply, onSelect, onPlace }: Shared & AskPlace) {
   const [confirming, setConfirming] = useState(false)
 
   function createRoom() {
@@ -51,6 +75,9 @@ export function StructurePanel({ house, apply, onSelect }: Shared) {
           Casa vazia
         </button>
       </div>
+      <div className="row even">
+        <OpeningButtons onPlace={onPlace} disabled={house.rooms.length === 0} />
+      </div>
       <div className="row scroll">
         {house.rooms.map((room) => (
           <button key={room.id} onClick={() => onSelect({ kind: 'room', id: room.id })}>{room.name}</button>
@@ -60,14 +87,9 @@ export function StructurePanel({ house, apply, onSelect }: Shared) {
   )
 }
 
-export function RoomPanel({ room, warnings, house, apply, onSelect }: Shared & { room: Room; warnings: readonly string[] }) {
+export function RoomPanel({ room, warnings, house, apply, onSelect, onPlace }: Shared & AskPlace & { room: Room; warnings: readonly string[] }) {
   const { id } = room
   const openings = house.openings.filter((o) => o.roomId === id)
-
-  function createOpening(kind: Opening['kind']) {
-    const opening = apply((h) => addOpening(h, id, kind)).openings.at(-1)
-    if (opening) onSelect({ kind: 'opening', id: opening.id })
-  }
 
   return (
     <section aria-label={room.name} key={id}>
@@ -84,8 +106,7 @@ export function RoomPanel({ room, warnings, house, apply, onSelect }: Shared & {
         {warnings.length > 0 ? <span className="warning clip">Está por cima de: {warnings.join(', ')}</span> : 'Medidas por dentro, de parede a parede.'}
       </p>
       <div className="row scroll">
-        <button onClick={() => createOpening('door')}>+ Porta</button>
-        <button onClick={() => createOpening('window')}>+ Janela</button>
+        <OpeningButtons onPlace={onPlace} />
         {openings.map((o) => (
           <button key={o.id} className="soft" onClick={() => onSelect({ kind: 'opening', id: o.id })}>
             {kindName(o)}, {sideName(o.side).toLowerCase()}
