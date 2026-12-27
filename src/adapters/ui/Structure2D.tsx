@@ -1,6 +1,6 @@
 import { formatMeters, WALL_THICKNESS } from '../../domain/house'
 import type { House, Rect } from '../../domain/house'
-import { openSegments } from '../../domain/links'
+import { largestPiece, openSegments, piecesOf, roomName } from '../../domain/links'
 import { innerRect } from '../../domain/openings'
 import { computeWalls, placeOpenings, wallRect } from '../../domain/walls'
 import type { PlacedOpening } from '../../domain/walls'
@@ -12,7 +12,12 @@ export function Floors({ house, selected, warned }: { house: House; selected?: s
   return house.rooms.map((room) => (
     <rect
       key={room.id}
-      className={['floor', room.id === selected && 'selected', warned.has(room.id) && 'conflict'].filter(Boolean).join(' ')}
+      className={[
+        'floor',
+        room.id === selected && 'selected',
+        piecesOf(house, room.id).size > 1 && 'piece',
+        warned.has(room.id) && 'conflict',
+      ].filter(Boolean).join(' ')}
       data-room={room.id}
       {...box(room)}
     />
@@ -77,9 +82,12 @@ export function RoomLabels({ house, scale }: { house: House; scale: number }) {
         if (px < 8) return null
         const size = px / scale
         const inside = innerRect(house, room)
+        // O nome aparece uma vez, no maior pedaço; as medidas, em todos.
+        const named = largestPiece(house, room.id)?.id === room.id
+        const full = roomName(house, room.id)
         // Nome comprido em cômodo estreito é abreviado para não passar da borda.
         const chars = Math.max(2, Math.floor((room.width * scale * 0.9) / (px * 0.6)))
-        const name = room.name.length > chars ? `${room.name.slice(0, chars - 1)}…` : room.name
+        const name = full.length > chars ? `${full.slice(0, chars - 1)}…` : full
         return (
           // A largura das letras é estimada: este recorte garante que nada passe da borda.
           <svg key={room.id} {...box(inside)} viewBox={`${inside.x} ${inside.y} ${inside.width} ${inside.depth}`}>
@@ -89,8 +97,8 @@ export function RoomLabels({ house, scale }: { house: House; scale: number }) {
               fontSize={size}
               strokeWidth={size / 4}
             >
-              <tspan className="name">{name}</tspan>
-              <tspan x={room.x + room.width / 2} dy="1.15em">
+              {named && <tspan className="name">{name}</tspan>}
+              <tspan x={room.x + room.width / 2} dy={named ? '1.15em' : 0}>
                 {formatMeters(inside.width)} × {formatMeters(inside.depth)}
               </tspan>
             </text>

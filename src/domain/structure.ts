@@ -1,7 +1,7 @@
 import { axisSize, clamp, houseBounds, nextId, snap } from './house'
 import type { House, Link, Opening, Rect, Room, Side } from './house'
 import type { Point } from './furniture'
-import { contact, groupOf, joins, openSegments } from './links'
+import { contact, groupOf, joins, largestPiece, namerOf, openSegments, piecesOf, roomName } from './links'
 import { fits, freeStretches, innerSpan, OPENING_MIN, replaceOpening, walledStretches } from './openings'
 import type { Stretch } from './openings'
 import { placeOpenings } from './walls'
@@ -32,6 +32,30 @@ function fitOpening(house: House, opening: Opening): Opening {
 
 const longEnough = (s: Stretch) => s.to - s.from >= OPENING_MIN
 
+/** Dentro de um cômodo não há parede: liga os pedaços dele que passaram a se encostar. */
+function completeRooms(house: House): House {
+  let links = house.links ?? []
+  house.rooms.forEach((a, i) => {
+    const ids = piecesOf(house, a.id)
+    for (const b of house.rooms.slice(i + 1)) {
+      const linked = links.some((link) => link.kind === 'merged' && joins(link, a.id, b.id))
+      if (!linked && ids.has(b.id) && contact(a, b)) {
+        links = [...links.filter((link) => !joins(link, a.id, b.id)), { a: a.id, b: b.id, kind: 'merged' }]
+      }
+    }
+  })
+  return { ...house, links }
+}
+
+/** Cômodo que perdeu o pedaço que dava o nome fica com o do maior, e não troca mais sozinho. */
+function markNamers(house: House): House {
+  return house.rooms.reduce((current, room) => {
+    const ids = piecesOf(current, room.id)
+    const unnamed = ids.size > 1 && !current.rooms.some((r) => ids.has(r.id) && r.lead)
+    return unnamed ? setLead(current, ids, largestPiece(current, room.id)!.id) : current
+  }, house)
+}
+
 /** A abertura está em parede, sem outra por cima e sem parede atravessada. */
 function isClean(house: House, opening: Opening): boolean {
   const room = house.rooms.find((r) => r.id === opening.roomId)
@@ -46,7 +70,8 @@ function isClean(house: House, opening: Opening): boolean {
  */
 function settle(house: House, before?: House): House {
   if (!house.links) return house
-  const next = { ...house, links: openSegments(house).map((segment) => segment.link) }
+  const linked = completeRooms({ ...house, links: openSegments(house).map((segment) => segment.link) })
+  const next = before ? markNamers(linked) : linked
   const placed = new Map<string, Opening>()
   const free = (room: Room, side: Side) => freeStretches({ ...next, openings: [...placed.values()] }, room, side)
   const wasClean = (id: string) => before?.openings.some((o) => o.id === id && isClean(before, o)) ?? false
@@ -75,23 +100,44 @@ function settle(house: House, before?: House): House {
   return { ...next, openings: next.openings.flatMap((o) => placed.get(o.id) ?? []) }
 }
 
-/** Tira a parede entre dois cômodos encostados; portas e janelas daquele trecho saem. */
+/**
+ * Tira a parede entre dois pedaços encostados; portas e janelas daquele trecho saem.
+ * `open` mantém dois cômodos; `merged` faz um só, com o nome que o primeiro mostra.
+ */
 export function linkRooms(house: House, a: string, b: string, kind: Link['kind']): House {
   const first = house.rooms.find((r) => r.id === a)
   const second = house.rooms.find((r) => r.id === b)
-  const gap = first && second ? contact(first, second) : null
-  if (!gap) return house
+  if (!first || !second || !contact(first, second)) return house
+  const lead = namerOf(house, a)!.id
+  const ids = new Set([...piecesOf(house, a), ...piecesOf(house, b)])
+  const members = house.rooms.filter((r) => ids.has(r.id))
+  // Ao juntar, todos os pedaços que se encostam ficam sem parede entre si.
+  const pairs: [Room, Room][] =
+    kind === 'open'
+      ? [[first, second]]
+      : members.flatMap((x, i) => members.slice(i + 1).filter((y) => contact(x, y)).map((y): [Room, Room] => [x, y]))
+  const gaps = pairs.map(([x, y]) => contact(x, y)!)
   const inGap = new Set(
     placeOpenings(house)
-      .filter((o) => o.horizontal === gap.horizontal && o.at === gap.at && o.start < gap.end && o.end > gap.start)
+      .filter((o) => gaps.some((g) => o.horizontal === g.horizontal && o.at === g.at && o.start < g.end && o.end > g.start))
       .map((o) => o.opening.id),
   )
-  const linked = {
+  const linked: House = {
     ...house,
     openings: house.openings.filter((o) => !inGap.has(o.id)),
-    links: [...(house.links ?? []).filter((link) => !joins(link, a, b)), { a, b, kind }],
+    links: [
+      ...(house.links ?? []).filter((link) => !pairs.some(([x, y]) => joins(link, x.id, y.id))),
+      ...pairs.map(([x, y]) => ({ a: x.id, b: y.id, kind })),
+    ],
   }
-  return settle(linked, house)
+  return settle(kind === 'merged' ? setLead(linked, ids, lead) : linked, house)
+}
+
+/** Solta só este pedaço, que volta a ter o próprio nome. As ligações sem parede continuam. */
+export function splitRoom(house: House, id: string): House {
+  if (piecesOf(house, id).size < 2) return house
+  const links = (house.links ?? []).filter((link) => link.kind !== 'merged' || (link.a !== id && link.b !== id))
+  return settle({ ...house, links, rooms: house.rooms.map((r) => (r.id === id ? unled(r) : r)) }, house)
 }
 
 /** Devolve a parede entre os dois. */
@@ -121,9 +167,23 @@ export function addRoom(house: House): House {
   return { ...house, rooms: [...house.rooms, room] }
 }
 
+const unled = ({ lead: _lead, ...room }: Room): Room => room
+
+/** Só um pedaço do cômodo fica marcado como o que dá o nome. */
+function setLead(house: House, ids: ReadonlySet<string>, lead: string): House {
+  return {
+    ...house,
+    rooms: house.rooms.map((r) => (!ids.has(r.id) ? r : r.id === lead ? { ...unled(r), lead: true } : unled(r))),
+  }
+}
+
 export function renameRoom(house: House, id: string, name: string): House {
   const clean = name.trim().slice(0, NAME_MAX)
-  return clean ? updateRoom(house, id, (room) => ({ ...room, name: clean })) : house
+  const namer = namerOf(house, id)
+  if (!clean || !namer) return house
+  const ids = piecesOf(house, id)
+  const renamed = updateRoom(house, namer.id, (room) => ({ ...room, name: clean }))
+  return ids.size > 1 ? setLead(renamed, ids, namer.id) : renamed
 }
 
 /** Quanto andar num eixo: gruda a borda de qualquer cômodo do grupo na de um de fora, ou encaixa de 5 em 5. */
@@ -165,14 +225,15 @@ export function resizeRoom(house: House, id: string, size: Partial<Pick<Room, 'w
   return settle({ ...resized, openings: resized.openings.map((o) => (o.roomId === id ? fitOpening(resized, o) : o)) }, house)
 }
 
-/** Remove o cômodo com suas portas, janelas e ligações. Os móveis ficam. */
+/** Remove o cômodo inteiro, com suas portas, janelas e ligações. Os móveis ficam. */
 export function removeRoom(house: House, id: string): House {
+  const ids = piecesOf(house, id)
   const rest = {
     ...house,
-    rooms: house.rooms.filter((room) => room.id !== id),
-    openings: house.openings.filter((opening) => opening.roomId !== id),
+    rooms: house.rooms.filter((room) => !ids.has(room.id)),
+    openings: house.openings.filter((opening) => !ids.has(opening.roomId)),
   }
-  return settle(house.links ? { ...rest, links: house.links.filter((link) => link.a !== id && link.b !== id) } : rest, house)
+  return settle(house.links ? { ...rest, links: house.links.filter((link) => !ids.has(link.a) && !ids.has(link.b)) } : rest, house)
 }
 
 export interface OpeningChange {
@@ -208,12 +269,12 @@ export function removeOpening(house: House, id: string): House {
 const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.depth && b.y < a.y + a.depth
 
-/** Nomes dos cômodos que cada cômodo sobrepõe, por id. */
+/** Nomes dos cômodos que cada pedaço sobrepõe, por id. */
 export function findRoomOverlaps(house: House): Map<string, string[]> {
   return new Map(
     house.rooms.flatMap((room) => {
       const over = house.rooms.filter((other) => other.id !== room.id && overlaps(room, other))
-      return over.length > 0 ? [[room.id, over.map((other) => other.name)]] : []
+      return over.length > 0 ? [[room.id, over.map((other) => roomName(house, other.id))]] : []
     }),
   )
 }

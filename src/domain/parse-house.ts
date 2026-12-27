@@ -31,6 +31,7 @@ function list<T extends { readonly id: string }>(value: unknown, parse: (raw: Ra
 const room = (r: Raw): Room => ({
   id: text(r.id), name: text(r.name), x: number(r.x), y: number(r.y),
   width: number(r.width, 1), depth: number(r.depth, 1),
+  ...(r.lead === true ? { lead: true } : {}),
 })
 const opening = (r: Raw): Opening => ({
   id: text(r.id), kind: oneOf(r.kind, ['door', 'window']), roomId: text(r.roomId),

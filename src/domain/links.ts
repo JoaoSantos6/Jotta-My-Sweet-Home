@@ -33,17 +33,39 @@ export function openSegments(house: House): (Wall & { readonly link: Link })[] {
 
 export const joins = (link: Link, a: string, b: string) => (link.a === a && link.b === b) || (link.a === b && link.b === a)
 
-/** Cômodos que se movem junto com este, ele incluído. */
-export function groupOf(house: House, id: string): Set<string> {
-  const group = new Set([id])
-  for (let size = 0; size !== group.size; ) {
-    size = group.size
-    for (const { a, b } of house.links ?? []) {
-      if (group.has(a) || group.has(b)) group.add(a).add(b)
+function connected(links: readonly Link[], id: string): Set<string> {
+  const found = new Set([id])
+  for (let size = 0; size !== found.size; ) {
+    size = found.size
+    for (const { a, b } of links) {
+      if (found.has(a) || found.has(b)) found.add(a).add(b)
     }
   }
-  return group
+  return found
 }
+
+/** Pedaços que se movem junto com este, ele incluído. */
+export const groupOf = (house: House, id: string) => connected(house.links ?? [], id)
+
+/** Pedaços que formam o mesmo cômodo. */
+export const piecesOf = (house: House, id: string) =>
+  connected((house.links ?? []).filter((link) => link.kind === 'merged'), id)
+
+const area = (r: Rect) => r.width * r.depth
+
+/** O maior pedaço do cômodo, onde o nome aparece. */
+export function largestPiece(house: House, id: string): Room | undefined {
+  const ids = piecesOf(house, id)
+  return house.rooms.filter((r) => ids.has(r.id)).toSorted((a, b) => area(b) - area(a))[0]
+}
+
+/** O pedaço que dá o nome ao cômodo: o escolhido ao juntar ou, se ele saiu, o maior. */
+export function namerOf(house: House, id: string): Room | undefined {
+  const ids = piecesOf(house, id)
+  return house.rooms.find((r) => ids.has(r.id) && r.lead) ?? largestPiece(house, id)
+}
+
+export const roomName = (house: House, id: string) => namerOf(house, id)?.name ?? ''
 
 export const neighbors = (house: House, room: Room) =>
   house.rooms.filter((other) => other.id !== room.id && contact(room, other))

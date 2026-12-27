@@ -3,7 +3,7 @@ id: SPEC-002
 titulo: "Planta com comodos compostos e aberturas arrastaveis"
 prd: n/a                    # nível médio não gera PRD
 adr: [ADR-001, ADR-002]
-status: aprovada
+status: concluido
 data: 2026-12-27
 dificuldade: medio
 refatoracao: false

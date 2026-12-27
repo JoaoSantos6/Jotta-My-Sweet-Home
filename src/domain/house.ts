@@ -13,6 +13,8 @@ export interface Rect {
 export interface Room extends Rect {
   readonly id: string
   readonly name: string
+  /** Num cômodo de vários pedaços, o que dá o nome ao conjunto. */
+  readonly lead?: boolean
 }
 
 /** Porta ou janela presa a um lado de um cômodo. */

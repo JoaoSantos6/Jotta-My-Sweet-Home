@@ -1,9 +1,9 @@
-import { useState } from 'react'
-import { joins, neighbors } from '../../domain/links'
+import { Fragment, useState } from 'react'
+import { joins, namerOf, neighbors, piecesOf, roomName } from '../../domain/links'
 import { innerRect, innerSpan } from '../../domain/openings'
 import type { House, Opening, Room, Side } from '../../domain/house'
 import {
-  addRoom, emptyHouse, linkRooms, unlinkRooms, removeOpening, removeRoom, renameRoom, resizeRoom, updateOpening,
+  addRoom, emptyHouse, linkRooms, splitRoom, unlinkRooms, removeOpening, removeRoom, renameRoom, resizeRoom, updateOpening,
 } from '../../domain/structure'
 import { NumberField, TextField } from './fields'
 import type { Selection } from './selection'
@@ -80,7 +80,7 @@ export function StructurePanel({ house, apply, onSelect, onPlace }: Shared & Ask
         <OpeningButtons onPlace={onPlace} disabled={house.rooms.length === 0} />
       </div>
       <div className="row scroll">
-        {house.rooms.map((room) => (
+        {house.rooms.filter((room) => namerOf(house, room.id)?.id === room.id).map((room) => (
           <button key={room.id} onClick={() => onSelect({ kind: 'room', id: room.id })}>{room.name}</button>
         ))}
       </div>
@@ -92,11 +92,14 @@ export function RoomPanel({ room, warnings, house, apply, onSelect, onPlace }: S
   const { id } = room
   const openings = house.openings.filter((o) => o.roomId === id)
   const inner = innerRect(house, room)
+  const name = roomName(house, id)
+  const pieces = piecesOf(house, id)
+  const outside = neighbors(house, room).filter((other) => !pieces.has(other.id))
 
   return (
-    <section aria-label={room.name} key={id}>
+    <section aria-label={name} key={id}>
       <div className="row fields">
-        <TextField id="nome" label="Nome do cômodo" value={room.name} onCommit={(name) => apply((h) => renameRoom(h, id, name))} />
+        <TextField id="nome" label="Nome do cômodo" value={name} onCommit={(name) => apply((h) => renameRoom(h, id, name))} />
         <button onClick={() => onSelect(null)}>Concluir</button>
       </div>
       <div className="row fields">
@@ -109,15 +112,20 @@ export function RoomPanel({ room, warnings, house, apply, onSelect, onPlace }: S
       </p>
       <div className="row scroll">
         <OpeningButtons onPlace={onPlace} />
-        {neighbors(house, room).map((other) => {
-          const linked = house.links?.some((link) => joins(link, id, other.id))
+        {pieces.size > 1 && <button onClick={() => apply((h) => splitRoom(h, id))}>Separar este pedaço</button>}
+        {[...new Set(outside.map((other) => namerOf(house, other.id)!.id))].map((namer) => {
+          const others = outside.filter((other) => namerOf(house, other.id)!.id === namer)
+          // Um botão por cômodo vizinho, mesmo que ele encoste com mais de um pedaço.
+          const theirs = roomName(house, namer)
+          const linked = others.some((other) => house.links?.some((link) => joins(link, id, other.id)))
+          const toggle = linked ? unlinkRooms : (h: House, a: string, b: string) => linkRooms(h, a, b, 'open')
           return (
-            <button
-              key={`parede-${other.id}`}
-              onClick={() => apply((h) => (linked ? unlinkRooms(h, id, other.id) : linkRooms(h, id, other.id, 'open')))}
-            >
-              {linked ? 'Com parede' : 'Sem parede'} com {other.name}
-            </button>
+            <Fragment key={`ligar-${namer}`}>
+              <button onClick={() => apply((h) => linkRooms(h, id, others[0]!.id, 'merged'))}>Juntar com {theirs}</button>
+              <button onClick={() => apply((h) => others.reduce((next, other) => toggle(next, id, other.id), h))}>
+                {linked ? 'Com parede' : 'Sem parede'} com {theirs}
+              </button>
+            </Fragment>
           )
         })}
         {openings.map((o) => (
@@ -139,7 +147,7 @@ export function OpeningPanel({ opening, house, apply, onSelect }: Shared & { ope
   return (
     <section aria-label={kindName(opening)} key={id}>
       <div className="row">
-        <div className="title"><h2>{kindName(opening)}: {room?.name}</h2></div>
+        <div className="title"><h2>{kindName(opening)}: {roomName(house, roomId)}</h2></div>
         <button onClick={back}>Concluir</button>
       </div>
       <div className="row even tight" role="group" aria-label="Lado do cômodo">
