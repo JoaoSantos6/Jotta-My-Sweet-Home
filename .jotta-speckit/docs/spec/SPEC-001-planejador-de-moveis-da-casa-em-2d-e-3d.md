@@ -2,7 +2,7 @@
 id: SPEC-001
 titulo: "Planejador de moveis da casa em 2D e 3D"
 prd: n/a                    # nível médio não gera PRD
-adr: ADR-001
+adr: [ADR-001, ADR-002]
 status: aprovada
 data: 2026-12-27
 dificuldade: medio
@@ -50,13 +50,13 @@ Ver ADR-001. Modelo: `House { rooms, openings, furniture }`.
 - Medidas em centímetros; `x` cresce para a direita e `y` para baixo na planta.
 - **Cômodo**: retângulo `x, y, width, depth`. O modelo guarda o eixo das paredes. A tela mostra e recebe o **vão interno**, que é o eixo menos 10 cm (a espessura da parede).
 - **Paredes**: calculadas a partir das bordas dos cômodos; borda compartilhada gera uma só parede. Altura única de 260 cm.
-- **Abertura** (porta ou janela): presa a um lado de um cômodo, com distância e largura.
+- **Abertura** (porta ou janela): presa a um lado de um cômodo, com distância e largura. A distância é contada do canto interno da parede, e a largura máxima é o vão interno daquele lado.
 - **Móvel**: centro `x, y`, `width, depth, height` e `rotation` em graus.
 - **Medidas verticais**: porta com 210 cm de altura; janela com peitoril a 100 cm do chão e 110 cm de altura.
 - **Conflito de móvel**: calculado, nunca salvo. Há aviso quando o móvel bate em outro, atravessa uma parede (espessura de 10 cm) ou sai da casa. Tapete não gera conflito com outros móveis.
 - **Cômodos sobrepostos**: permitidos, com aviso.
 - **Encaixe**: 5 cm para móveis e cômodos. Um cômodo a até 10 cm da borda de outro gruda nela.
-- **Limites**: vão interno do cômodo de 50 a 3000 cm; móvel de 5 a 1000 cm (altura até 260); abertura de 40 cm até o tamanho da parede. Valor fora do limite vai para o limite mais próximo; campo vazio ou sem número mantém o valor anterior.
+- **Limites**: vão interno do cômodo de 50 a 3000 cm; móvel de 5 a 1000 cm (altura até 260); abertura de 40 cm até o vão interno daquele lado. Valor fora do limite vai para o limite mais próximo; campo vazio ou sem número mantém o valor anterior.
 - **Salvamento automático**: igual no site e no artifact. Se o armazenamento estiver indisponível, o app funciona e avisa que não está salvando.
 
 ### Imagens de referência
@@ -67,7 +67,7 @@ Telas do protótipo em 390 × 844, para a revisão do usuário:
 | ![Planta 2D com catálogo de móveis](../imagens/tela-2d-moveis.png) | ![Casa em 3D](../imagens/tela-3d.png) |
 
 ### Situação do código
-As TASKs 001.01 a 001.03 foram codificadas e passaram pelo QA antes da revisão do usuário. O código da 001.04 está escrito, sem QA. O usuário decidiu **manter** o código. O que a revisão mudou nas TASKs já codificadas fica na TASK-001.06, inclusive o novo QA das correções da 001.03.
+As TASKs 001.01 a 001.04 estão codificadas e passaram pelo QA. O usuário decidiu **manter** o código. O que a revisão mudou nas TASKs já codificadas fica na TASK-001.06, inclusive o novo QA das correções da 001.03.
 
 ## [R] Review
 
@@ -109,7 +109,7 @@ Aprovados sem ressalva: TASK-001.02, skills de arquitetura e de TypeScript. Nada
 
 **2026-12-27, após a revisão do usuário (ADR-002, TASK-001.06, vão interno) — APPROVED_WITH_SUGGESTIONS**
 
-Nada bloqueante; execução liberada. Sugestões ainda não aplicadas, a resolver antes da TASK-001.06 (mudar o plano exige nova rodada do Juiz):
+Nada bloqueante; execução liberada. Sugestões aceitas pelo usuário e aplicadas depois deste veredito:
 
 1. TASK-001.06: faltam critérios para o aviso longo e para o "+ Janela" no e2e.
 2. SPEC e TASK-001.06: distância e largura de abertura contam do vão interno ou do eixo (sugestão: vão interno).
@@ -119,12 +119,22 @@ Nada bloqueante; execução liberada. Sugestões ainda não aplicadas, a resolve
 6. SPEC: citar a ADR-002 no cabeçalho.
 7. Registrar o aceite do usuário sobre a ADR-002 e a TASK-001.06.
 
+**2026-12-27, aberturas pelo vão interno — APPROVED_WITH_SUGGESTIONS**
+
+Nada bloqueante. Os esclarecimentos abaixo orientam a execução sem mudar requisitos nem critérios:
+
+- O modelo continua guardando a distância pelo eixo (canto interno = distância − 5 cm); casa já salva com abertura fora do vão é ajustada ao limite mais próximo.
+- Distância mais largura não passam do vão interno.
+- No encaixe entre cômodos, "borda" é o eixo da parede.
+- Desfazer e refazer no 3D são intencionais: não são edição por toque na cena.
+
 ### Aprovação do usuário
 | Item | Decisão |
 |------|---------|
 | Documentos revisados | aprovados em 2026-12-27, com as 12 sugestões |
 | Modelo que executa as TASKs | Claude Sonnet 5.6 |
 | Código já escrito (manter ou descartar) | manter |
+| ADR-002, TASK-001.06 e aberturas pelo vão interno | aceitos em 2026-12-27 |
 
 ## [E] Execution — Plano de Execução
 

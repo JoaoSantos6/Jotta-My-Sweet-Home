@@ -17,7 +17,7 @@ Quem usa guarda uma cópia da casa e abre o app por um link, como artifact ou co
 
 ### Passos
 1. Criar o port `BackupExporter` e os adapters de download e área de transferência
-2. Validar o backup importado
+2. Validar o backup importado, vindo de um arquivo ou de texto colado
 3. Gerar a versão de arquivo único para o artifact
 4. Configurar o GitHub Actions para testar e publicar no GitHub Pages
 
