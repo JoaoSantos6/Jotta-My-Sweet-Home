@@ -3,7 +3,7 @@ id: SPEC-003
 titulo: "Medidas estaveis e ajuste fino"
 prd: n/a                    # nível médio não gera PRD
 adr: [ADR-001, ADR-002]
-status: rascunho
+status: aprovada
 data: 2026-12-27
 dificuldade: medio
 refatoracao: false
@@ -120,9 +120,9 @@ Segue a ADR-001: regras no domínio, gesto e desenho na interface. O formato da 
 ### Aprovação do usuário
 | Item | Decisão |
 |------|---------|
-| Divisão em TASKs e decisões 1 a 4 | pendente |
-| Documentos revisados | pendente |
-| Modelo que executa as TASKs | pendente (o usuário avisou que usará outro) |
+| Divisão em TASKs e decisões 1 a 4 | confirmadas em 2026-12-27 |
+| Documentos revisados | aprovados em 2026-12-27 |
+| Modelo que executa as TASKs | Claude Sonnet 5.6; QA no Sonnet |
 
 ## [E] Execution — Plano de Execução
 
