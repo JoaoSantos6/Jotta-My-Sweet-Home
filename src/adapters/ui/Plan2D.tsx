@@ -47,6 +47,12 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, centerRef, 
   const pointers = useRef(new Map<number, Point>())
   const pressed = useRef<{ at: Point; moved: boolean } | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
+  // Fonte da verdade do gesto: em aparelho lento, `drag` pode estar um desenho atrasado.
+  const gesture = useRef<Drag | null>(null)
+  function updateDrag(next: Drag | null) {
+    gesture.current = next
+    setDrag(next)
+  }
 
   // Durante o arraste mostra a casa "como ficaria"; só vira mudança ao soltar.
   const shown = useMemo(() => (drag ? move(house, drag) : house), [house, drag])
@@ -109,14 +115,15 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, centerRef, 
     if (pointers.current.size > 1) {
       // Segundo dedo: vira zoom e o arraste é descartado.
       pressed.current = null
-      setDrag(null)
+      updateDrag(null)
       return
     }
     pressed.current = { at, moved: false }
-    setDrag(targetOf(e))
+    updateDrag(targetOf(e))
   }
 
   function onPointerMove(e: React.PointerEvent) {
+    const drag = gesture.current
     const before = pointers.current.get(e.pointerId)
     if (!before) return
     const now = { x: e.clientX, y: e.clientY }
@@ -133,7 +140,7 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, centerRef, 
       view.pan((now.x - before.x) / 2, (now.y - before.y) / 2)
     } else if (drag) {
       const p = view.toHouse(now.x, now.y)
-      setDrag({ ...drag, to: { x: p.x + drag.grab.x, y: p.y + drag.grab.y } })
+      updateDrag({ ...drag, to: { x: p.x + drag.grab.x, y: p.y + drag.grab.y } })
     } else {
       view.pan(now.x - before.x, now.y - before.y)
     }
@@ -141,6 +148,7 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, centerRef, 
 
   function onPointerUp(e: React.PointerEvent) {
     if (!pointers.current.delete(e.pointerId)) return
+    const drag = gesture.current
     if (drag) {
       // Só seleciona ao soltar: trocar o painel redimensiona a planta e faria o móvel saltar no meio do gesto.
       if (drag.to) onChange((h) => move(h, drag))
@@ -149,13 +157,13 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, centerRef, 
       onSelect(null)
     }
     pressed.current = null
-    setDrag(null)
+    updateDrag(null)
   }
 
   function onPointerCancel(e: React.PointerEvent) {
     pointers.current.delete(e.pointerId)
     pressed.current = null
-    setDrag(null)
+    updateDrag(null)
   }
 
   const active = drag?.target ?? selection

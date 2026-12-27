@@ -15,8 +15,8 @@ interface Camera extends Point {
 const MIN_SCALE = 0.05
 const MAX_SCALE = 4
 const PADDING = 24
-/** Faixa de botões sobre o alto da planta. */
-const TOOLBAR = 62
+/** Botões sobre o alto da planta, com folga para o toque na parede de cima. */
+const TOOLBAR = 84
 
 export function useViewport(ref: RefObject<SVGSVGElement | null>, bounds: Rect | null) {
   const [size, setSize] = useState({ width: 0, height: 0 })
