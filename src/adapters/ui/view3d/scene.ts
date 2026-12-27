@@ -1,0 +1,167 @@
+import {
+  BoxGeometry, BufferGeometry, Color, DirectionalLight, DoubleSide, EdgesGeometry, Group, HemisphereLight, LineBasicMaterial,
+  LineSegments, Mesh, MeshLambertMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer,
+} from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { houseBounds } from '../../../domain/house'
+import type { Furniture, House } from '../../../domain/house'
+import { wallSolids } from '../../../domain/solids'
+import type { WallSolids } from '../../../domain/solids'
+import { furnitureParts } from './furniture-parts'
+import type { Tone } from './furniture-parts'
+
+/** Three.js usa metros, com y para cima; na planta, y é a profundidade. */
+const M = 0.01
+
+const TONES: Record<Tone, number> = {
+  wood: 0xc99a62, fabric: 0x5f86c9, white: 0xf3f6fb, dark: 0x2f3c55, glass: 0xbfe0ff, rug: 0xe5b94e,
+}
+
+function boxMesh(x: number, y: number, bottom: number, width: number, depth: number, height: number, material: MeshLambertMaterial) {
+  const mesh = new Mesh(new BoxGeometry(width * M, height * M, depth * M), material)
+  mesh.position.set(x * M, (bottom + height / 2) * M, y * M)
+  mesh.castShadow = mesh.receiveShadow = true
+  return mesh
+}
+
+/** Posição e giro do móvel: horário na planta é negativo em torno do eixo y. */
+export function placeFurniture(object: Object3D, f: Furniture): void {
+  object.position.set(f.x * M, 0, f.y * M)
+  object.rotation.y = (-f.rotation * Math.PI) / 180
+}
+
+interface WallGroup extends Pick<WallSolids, 'horizontal' | 'at'> {
+  readonly group: Group
+}
+
+/** Cena 3D só de leitura. Desenha apenas quando algo muda, para poupar bateria. */
+export class HouseScene {
+  private readonly renderer: WebGLRenderer
+  private readonly scene = new Scene()
+  private readonly camera = new PerspectiveCamera(45, 1, 0.1, 500)
+  private readonly controls: OrbitControls
+  private readonly sun = new DirectionalLight(0xffffff, 1.9)
+  private readonly materials = Object.fromEntries(
+    Object.entries(TONES).map(([tone, color]) => [
+      tone,
+      new MeshLambertMaterial({ color, ...(tone === 'glass' && { transparent: true, opacity: 0.35 }) }),
+    ]),
+  ) as Record<Tone, MeshLambertMaterial>
+  private readonly wall = new MeshLambertMaterial({ color: 0xffffff })
+  private readonly floor = new MeshLambertMaterial({ color: 0xdce7f8, side: DoubleSide })
+  private readonly edge = new LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45 })
+  private content = new Group()
+  private walls: WallGroup[] = []
+
+  constructor(private readonly canvas: HTMLCanvasElement, background: string) {
+    this.renderer = new WebGLRenderer({ canvas, antialias: true })
+    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio))
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.autoUpdate = false
+    this.scene.background = new Color(background)
+    this.sun.castShadow = true
+    this.sun.shadow.mapSize.set(2048, 2048)
+    this.sun.shadow.bias = -0.002
+    this.scene.add(new HemisphereLight(0xffffff, 0x8fa8d6, 1.6), this.sun, this.sun.target)
+    this.controls = new OrbitControls(this.camera, canvas)
+    this.controls.maxPolarAngle = Math.PI / 2 - 0.05
+    this.controls.minDistance = 1
+    this.controls.maxDistance = 200
+    this.controls.addEventListener('change', this.render)
+  }
+
+  show(house: House): void {
+    this.clear()
+    for (const room of house.rooms) {
+      const mesh = new Mesh(new PlaneGeometry(room.width * M, room.depth * M), this.floor)
+      mesh.rotation.x = -Math.PI / 2
+      mesh.position.set((room.x + room.width / 2) * M, 0, (room.y + room.depth / 2) * M)
+      mesh.receiveShadow = true
+      this.content.add(mesh)
+    }
+    this.walls = wallSolids(house).map(({ horizontal, at, solids }) => {
+      const group = new Group()
+      for (const s of solids) {
+        const mesh = boxMesh(s.x + s.width / 2, s.y + s.depth / 2, s.bottom, s.width, s.depth, s.height, this.wall)
+        const outline = new LineSegments(new EdgesGeometry(mesh.geometry), this.edge)
+        outline.position.copy(mesh.position)
+        group.add(mesh, outline)
+      }
+      this.content.add(group)
+      return { horizontal, at, group }
+    })
+    for (const f of house.furniture) {
+      const group = new Group()
+      for (const p of furnitureParts(f)) {
+        group.add(boxMesh(p.x, p.y, p.bottom, p.width, p.depth, p.height, this.materials[p.tone]))
+      }
+      placeFurniture(group, f)
+      this.content.add(group)
+    }
+    this.scene.add(this.content)
+    this.canvas.dataset.furniture = String(house.furniture.length)
+    this.canvas.dataset.rooms = String(house.rooms.length)
+    this.renderer.shadowMap.needsUpdate = true
+    this.render()
+  }
+
+  /** Câmera do alto e de lado, com a casa inteira na tela. */
+  frame(house: House): void {
+    const b = houseBounds(house) ?? { x: 0, y: 0, width: 500, depth: 500 }
+    const center = new Vector3((b.x + b.width / 2) * M, 0, (b.y + b.depth / 2) * M)
+    const radius = (Math.hypot(b.width, b.depth) / 2) * M
+    const halfAngle = Math.atan(Math.tan((this.camera.fov * Math.PI) / 360) * Math.min(1, this.camera.aspect))
+    const distance = (radius * 1.02) / Math.sin(halfAngle)
+    this.camera.position.copy(center).addScaledVector(new Vector3(0.45, 1.15, 0.85).normalize(), distance)
+    this.controls.target.copy(center)
+    this.sun.position.copy(center).add(new Vector3(-0.5, 1.6, 0.7).multiplyScalar(radius + 3))
+    this.sun.target.position.copy(center)
+    const reach = radius + 1
+    Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: radius * 5 + 15 })
+    this.sun.shadow.camera.updateProjectionMatrix()
+    this.renderer.shadowMap.needsUpdate = true
+    this.controls.update()
+    this.render()
+  }
+
+  resize(width: number, height: number): void {
+    this.renderer.setSize(width, height, false)
+    this.camera.aspect = width / height
+    this.camera.updateProjectionMatrix()
+    this.render()
+  }
+
+  dispose(): void {
+    this.controls.dispose()
+    this.clear()
+    for (const material of [...Object.values(this.materials), this.wall, this.floor, this.edge]) material.dispose()
+    this.sun.dispose()
+    this.renderer.dispose()
+    this.renderer.forceContextLoss()
+  }
+
+  private clear(): void {
+    this.scene.remove(this.content)
+    this.content.traverse((object) => {
+      if ('geometry' in object && object.geometry instanceof BufferGeometry) object.geometry.dispose()
+    })
+    this.content = new Group()
+    this.walls = []
+  }
+
+  private readonly render = () => {
+    const { position } = this.camera
+    const { target } = this.controls
+    // Parede entre a câmera e o centro da vista vira só contorno, para não esconder os móveis.
+    for (const { horizontal, at, group } of this.walls) {
+      const line = at * M
+      const eye = (horizontal ? position.z : position.x) - line
+      const focus = (horizontal ? target.z : target.x) - line
+      const hides = eye * focus < 0
+      for (const child of group.children) if (child instanceof Mesh) child.visible = !hides
+    }
+    this.canvas.dataset.angle = this.controls.getAzimuthalAngle().toFixed(3)
+    this.canvas.dataset.distance = this.controls.getDistance().toFixed(3)
+    this.renderer.render(this.scene, this.camera)
+  }
+}

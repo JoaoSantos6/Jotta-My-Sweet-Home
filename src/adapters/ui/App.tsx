@@ -1,6 +1,6 @@
 import '@fontsource/barlow/latin-400.css'
 import '@fontsource/barlow/latin-600.css'
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { HouseEditor } from '../../application/house-editor'
 import type { CatalogItem } from '../../domain/catalog'
 import { findConflicts } from '../../domain/conflicts'
@@ -15,8 +15,14 @@ import { UndoIcon } from './icons'
 import { OpeningPanel, RoomPanel, StructurePanel } from './StructurePanel'
 import './style.css'
 
+type View = '2d' | '3d'
+
+// O Three.js é grande: só é baixado quando o 3D é aberto.
+const View3D = lazy(() => import('./view3d/View3D'))
+
 export function App({ editor }: { editor: HouseEditor }) {
   const { house, canUndo, canRedo, saving } = useSyncExternalStore(editor.subscribe, editor.getState)
+  const [view, setView] = useState<View>('2d')
   const [mode, setMode] = useState<Mode>('furniture')
   const [selection, setSelection] = useState<Selection | null>(null)
   const center = useRef<(() => Point) | null>(null)
@@ -55,8 +61,10 @@ export function App({ editor }: { editor: HouseEditor }) {
     return <StructurePanel {...shared} />
   }
 
+  const viewSwitch = <Switch<View> label="Visualização" options={[['2d', '2D'], ['3d', '3D']]} value={view} onChange={setView} />
+
   return (
-    <div className="app">
+    <div className={`app view-${view}`}>
       <header>
         <h1>Jotta my sweet home</h1>
         <button aria-label="Desfazer" disabled={!canUndo} onClick={() => editor.undo()}>
@@ -71,16 +79,39 @@ export function App({ editor }: { editor: HouseEditor }) {
           Este aparelho não está salvando as mudanças. Elas se perdem ao fechar.
         </p>
       )}
-      <Plan2D house={house} mode={mode} selection={selection} onSelect={setSelection} onChange={apply} centerRef={center}>
-        <div className="switch" role="group" aria-label="O que editar">
-          {([['furniture', 'Móveis'], ['structure', 'Planta']] as const).map(([id, name]) => (
-            <button key={id} aria-pressed={mode === id} onClick={() => { setMode(id); setSelection(null) }}>
-              {name}
-            </button>
-          ))}
-        </div>
-      </Plan2D>
-      <div className="panel">{panel()}</div>
+      {view === '2d' ? (
+        <Plan2D house={house} mode={mode} selection={selection} onSelect={setSelection} onChange={apply} centerRef={center}>
+          <Switch
+            label="O que editar"
+            options={[['furniture', 'Móveis'], ['structure', 'Planta']]}
+            value={mode}
+            onChange={(next) => { setMode(next); setSelection(null) }}
+          />
+          {viewSwitch}
+        </Plan2D>
+      ) : (
+        <Suspense fallback={<div className="stage"><p className="message">Montando a casa em 3D…</p></div>}>
+          <View3D house={house}>{viewSwitch}</View3D>
+        </Suspense>
+      )}
+      <div className="panel">
+        {view === '2d' ? panel() : <p className="row hint">Arraste para girar e use dois dedos para aproximar ou deslocar. Para mudar algo, volte ao 2D.</p>}
+      </div>
+    </div>
+  )
+}
+
+function Switch<T extends string>({ label, options, value, onChange }: {
+  label: string
+  options: readonly (readonly [T, string])[]
+  value: T
+  onChange(value: T): void
+}) {
+  return (
+    <div className="switch" role="group" aria-label={label}>
+      {options.map(([id, name]) => (
+        <button key={id} aria-pressed={value === id} onClick={() => onChange(id)}>{name}</button>
+      ))}
     </div>
   )
 }

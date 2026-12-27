@@ -3,7 +3,7 @@ import { chromium } from 'playwright-core'
 export const BASE = process.env.BASE_URL ?? 'http://localhost:4173/'
 
 /** Abre o app em tela de celular com toque; falha se houver erro no console. */
-export async function phone(width = 390, height = 844, options = {}) {
+export async function phone(width = 390, height = 844, options = {}, url = BASE) {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
@@ -13,7 +13,7 @@ export async function phone(width = 390, height = 844, options = {}) {
   const errors = []
   page.on('pageerror', (e) => errors.push(String(e)))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-  await page.goto(BASE)
+  await page.goto(url)
   return { browser, context, page, errors }
 }
 

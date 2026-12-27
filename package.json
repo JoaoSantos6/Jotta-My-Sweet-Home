@@ -10,17 +10,19 @@
     "test": "vitest run src",
     "build": "vite build",
     "preview": "vite preview",
-    "e2e": "for f in e2e/[0-9]*.mjs; do echo \"# $f\"; node \"$f\" || exit 1; done"
+    "e2e": "node e2e/run.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^6.0.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6.4.0",
     "oxlint": "^1.99.0",
     "playwright-core": "^1.66.1",
