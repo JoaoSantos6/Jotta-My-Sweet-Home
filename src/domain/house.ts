@@ -26,12 +26,39 @@ export interface Opening {
   readonly width: number
 }
 
+export interface Furniture {
+  readonly id: string
+  /** Tipo do catálogo; define o desenho. */
+  readonly type: string
+  readonly name: string
+  /** Centro do móvel. */
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly depth: number
+  readonly height: number
+  /** Graus no sentido horário. Em 0, as costas do móvel ficam para cima na planta. */
+  readonly rotation: number
+}
+
 export interface House {
   readonly rooms: readonly Room[]
   readonly openings: readonly Opening[]
+  readonly furniture: readonly Furniture[]
 }
 
 export const WALL_THICKNESS = 10
+/** Encaixe de móveis e cômodos. */
+export const SNAP = 5
+
+export const snap = (value: number) => Math.round(value / SNAP) * SNAP
+export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+
+/** Próximo id livre com o prefixo dado: m1, m2, m3… */
+export function nextId(prefix: string, items: readonly { readonly id: string }[]): string {
+  const used = items.map((item) => Number(item.id.slice(prefix.length))).filter(Number.isFinite)
+  return `${prefix}${Math.max(0, ...used) + 1}`
+}
 
 export function sideLength(room: Rect, side: Side): number {
   return side === 'top' || side === 'bottom' ? room.width : room.depth

@@ -49,8 +49,9 @@ export function RoomLabels({ house, scale }: { house: House; scale: number }) {
   return (
     <g className="labels">
       {house.rooms.map((room) => {
-        // Reduz a letra quando o cômodo é pequeno na tela.
-        const px = Math.min(15, Math.max(9, (room.width * scale) / 8))
+        // Reduz a letra em cômodo pequeno na tela e some quando não cabe mais.
+        const px = Math.min(14, (room.width * scale) / 8, (room.depth * scale) / 3)
+        if (px < 8) return null
         const size = px / scale
         return (
           <text

@@ -10,6 +10,7 @@ const twoRooms: House = {
     { id: 'r2', name: 'B', x: 300, y: 0, width: 200, depth: 200 },
   ],
   openings: [{ id: 'o1', kind: 'door', roomId: 'r2', side: 'left', offset: 50, width: 80 }],
+  furniture: [],
 }
 
 test('borda compartilhada por dois cômodos gera uma única parede', () => {

@@ -46,7 +46,7 @@ header {
 }
 h1 { flex: 1; font-size: 18px; font-weight: 600; line-height: 1.15; }
 
-.stage { flex: 1; position: relative; min-height: 0; background: var(--plan); }
+.stage { min-height: 0; flex: 1; position: relative; background: var(--plan); }
 .plan { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
 .fit { position: absolute; left: 12px; bottom: 12px; }
 
@@ -56,3 +56,32 @@ h1 { flex: 1; font-size: 18px; font-weight: 600; line-height: 1.15; }
 .door path, .window path { fill: none; stroke: var(--chalk); stroke-width: 2.5; }
 .labels { pointer-events: none; text-anchor: middle; fill: var(--chalk); stroke: var(--floor); paint-order: stroke; }
 .labels .name { font-weight: 600; }
+
+.furniture .body { fill: #dbe7fb; stroke: #16315f; stroke-width: 2; }
+.furniture .details { fill: none; stroke: #16315f; stroke-width: 1.5; }
+.furniture.rug .body { fill: #8fb0e6; }
+.plan .furniture { cursor: grab; }
+.plan .furniture.conflict .body { fill: var(--alert); }
+.plan .furniture.selected .body { fill: var(--accent); }
+.plan .furniture.selected.conflict .body { stroke: #c1270a; stroke-width: 6; }
+
+.icon { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.notice { padding: 8px 16px; background: var(--accent); color: #10213f; }
+
+/* Altura mínima igual à do painel maior, para a planta não pular ao selecionar. */
+.panel { min-height: 246px; align-content: center; padding: 10px 0 max(10px, env(safe-area-inset-bottom)); display: grid; gap: 10px; }
+.panel section { display: grid; gap: 8px; }
+.row { display: flex; gap: 8px; align-items: center; padding: 0 16px; }
+.row.scroll { overflow-x: auto; scrollbar-width: none; }
+.row.scroll > * { flex: none; }
+.row.even > * { flex: 1; }
+.title { flex: 1; min-height: 44px; display: grid; align-content: center; }
+h2 { font-size: 18px; font-weight: 600; }
+[aria-pressed='true'], .primary { background: var(--plan); border-color: var(--plan); color: #fff; }
+.card { width: 104px; height: 112px; padding: 8px 6px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 4px; font-size: 14px; line-height: 1.1; }
+.card svg { width: 60px; height: 60px; overflow: visible; }
+.fields { align-items: end; }
+.field { flex: 1; display: grid; gap: 2px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+.field input { width: 100%; height: 44px; padding: 0 10px; font-size: 16px; color: var(--ink); background: var(--soft); border: 1px solid var(--line); border-radius: 8px; }
+.warning { font-size: 14px; line-height: 1.2; color: light-dark(#b3240a, #ff9d8a); font-weight: 600; }
+.warning:empty { display: none; }
