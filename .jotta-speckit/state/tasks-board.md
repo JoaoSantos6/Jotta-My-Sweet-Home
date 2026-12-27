@@ -1,13 +1,15 @@
-# Task Board — SPEC-001
+# Task Board — SPEC-003
 
 ## 🔄 Tarefa Atual
-- TASK-001.05 — Backup e publicacao (código pronto; falta ligar o GitHub Pages)
+- TASK-003.01 — Medidas que nao mudam sozinhas (aprovada pelo Juiz; aguarda revisão do usuário)
 
 ## ⏭️ Próxima Tarefa
-- nenhuma
+- TASK-003.02 — Crescer para o lado livre
 
 ## 📋 Backlog
-- nenhum
+- TASK-003.03 — Dividir e juntar com botoes claros
+- TASK-003.04 — Botoes direcionais na planta
+- TASK-001.05 — Backup e publicacao (código pronto; falta ligar o GitHub Pages)
 
 ## ✅ Concluídas
 - [x] TASK-001.01 — Ver a casa em 2D (aprovada pelo QA em 2026-12-27)
