@@ -3,7 +3,7 @@ id: SPEC-002
 titulo: "Planta com comodos compostos e aberturas arrastaveis"
 prd: n/a                    # nível médio não gera PRD
 adr: [ADR-001, ADR-002]
-status: rascunho
+status: aprovada
 data: 2026-12-27
 dificuldade: medio
 refatoracao: false
@@ -102,8 +102,8 @@ Segue a ADR-001. As regras ficam no domínio, e a interface só traduz o gesto.
 | Item | Decisão |
 |------|---------|
 | Divisão em TASKs | aprovada em 2026-12-27 |
-| Documentos revisados | pendente |
-| Modelo que executa as TASKs | pendente |
+| Documentos revisados | aprovados em 2026-12-27 |
+| Modelo que executa as TASKs | Claude Sonnet 5.6; Juiz no Opus, QA no Sonnet; uma branch por TASK, sem mexer na `main` |
 
 ## [E] Execution — Plano de Execução
 
