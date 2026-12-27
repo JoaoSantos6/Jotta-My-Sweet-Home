@@ -98,6 +98,7 @@ h2 { font-size: 18px; font-weight: 600; }
 .tight > * { padding: 0 4px; }
 
 /* No modo Planta, os móveis ficam só como referência. */
+.open-link { stroke: #fff; stroke-width: 4; stroke-dasharray: 8 6; vector-effect: non-scaling-stroke; }
 .hit { fill: transparent; pointer-events: none; }
 .structure .furniture { opacity: 0.35; pointer-events: none; }
 .structure .hit { pointer-events: all; cursor: pointer; }

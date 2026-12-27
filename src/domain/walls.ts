@@ -1,5 +1,6 @@
 import type { House, Opening, Rect, Side } from './house'
 import { WALL_THICKNESS } from './house'
+import { openSegments } from './links'
 
 /** Trecho reto de parede: vai de `start` a `end` sobre a linha `at`. */
 export interface Wall {
@@ -43,7 +44,19 @@ export function computeWalls(house: House): Wall[] {
       walls.push(e)
     }
   }
-  return walls
+  // Tira os trechos em que cômodos ligados se encostam.
+  return openSegments(house).reduce(
+    (standing, gap) =>
+      standing.flatMap((wall) =>
+        wall.horizontal !== gap.horizontal || wall.at !== gap.at || gap.end <= wall.start || gap.start >= wall.end
+          ? [wall]
+          : [
+              { ...wall, end: gap.start },
+              { ...wall, start: gap.end },
+            ].filter((piece) => piece.end > piece.start),
+      ),
+    walls,
+  )
 }
 
 export function placeOpenings(house: House): PlacedOpening[] {

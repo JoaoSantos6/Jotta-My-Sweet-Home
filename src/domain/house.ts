@@ -41,10 +41,18 @@ export interface Furniture {
   readonly rotation: number
 }
 
+/** Dois cômodos sem parede no trecho em que se encostam: `open` mantém dois cômodos; `merged`, um só. */
+export interface Link {
+  readonly a: string
+  readonly b: string
+  readonly kind: 'open' | 'merged'
+}
+
 export interface House {
   readonly rooms: readonly Room[]
   readonly openings: readonly Opening[]
   readonly furniture: readonly Furniture[]
+  readonly links?: readonly Link[]
 }
 
 export const WALL_THICKNESS = 10

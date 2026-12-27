@@ -1,5 +1,7 @@
-import { formatMeters, HALF_WALL, innerSize, WALL_THICKNESS } from '../../domain/house'
+import { formatMeters, WALL_THICKNESS } from '../../domain/house'
 import type { House, Rect } from '../../domain/house'
+import { openSegments } from '../../domain/links'
+import { innerRect } from '../../domain/openings'
 import { computeWalls, placeOpenings, wallRect } from '../../domain/walls'
 import type { PlacedOpening } from '../../domain/walls'
 
@@ -24,6 +26,18 @@ export function Walls({ house, scale, selected }: { house: House; scale: number;
       {computeWalls(house).map((wall) => (
         <rect key={`${wall.horizontal}${wall.at}/${wall.start}`} className="wall" {...box(wallRect(wall))} />
       ))}
+      {openSegments(house)
+        .filter(({ link }) => link.kind === 'open')
+        .map(({ horizontal, at, start, end, link }) => (
+          <line
+            key={`${link.a}-${link.b}`}
+            className="open-link"
+            x1={horizontal ? start : at}
+            y1={horizontal ? at : start}
+            x2={horizontal ? end : at}
+            y2={horizontal ? at : end}
+          />
+        ))}
       {placeOpenings(house).map((placed) => (
         <OpeningSymbol key={placed.opening.id} placed={placed} touch={44 / scale} selected={placed.opening.id === selected} />
       ))}
@@ -62,12 +76,7 @@ export function RoomLabels({ house, scale }: { house: House; scale: number }) {
         const px = Math.min(14, (room.width * scale) / 8, (room.depth * scale) / 3)
         if (px < 8) return null
         const size = px / scale
-        const inside = {
-          x: room.x + HALF_WALL,
-          y: room.y + HALF_WALL,
-          width: innerSize(room.width),
-          depth: innerSize(room.depth),
-        }
+        const inside = innerRect(house, room)
         // Nome comprido em cômodo estreito é abreviado para não passar da borda.
         const chars = Math.max(2, Math.floor((room.width * scale * 0.9) / (px * 0.6)))
         const name = room.name.length > chars ? `${room.name.slice(0, chars - 1)}…` : room.name
@@ -82,7 +91,7 @@ export function RoomLabels({ house, scale }: { house: House; scale: number }) {
             >
               <tspan className="name">{name}</tspan>
               <tspan x={room.x + room.width / 2} dy="1.15em">
-                {formatMeters(innerSize(room.width))} × {formatMeters(innerSize(room.depth))}
+                {formatMeters(inside.width)} × {formatMeters(inside.depth)}
               </tspan>
             </text>
           </svg>

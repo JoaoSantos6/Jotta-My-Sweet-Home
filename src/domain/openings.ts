@@ -1,6 +1,7 @@
 import { clamp, HALF_WALL, nextId, sideLength, SNAP } from './house'
-import type { House, Opening, Room, Side } from './house'
+import type { House, Opening, Rect, Room, Side } from './house'
 import type { Point } from './furniture'
+import { openSegments } from './links'
 import { computeWalls, placeOpenings, roomEdge } from './walls'
 
 export const OPENING_MIN = 40
@@ -22,9 +23,39 @@ const cut = (stretches: readonly Stretch[], from: number, to: number): Stretch[]
         ].filter((piece) => piece.to > piece.from),
   )
 
+/** Pedaços de `from`..`to` (a partir do começo do lado) que sobram tirando o que está ligado a vizinhos. */
+function standing(house: House, room: Room, side: Side, from: number, to: number): Stretch[] {
+  const line = roomEdge(room, side)
+  return openSegments(house)
+    .filter((gap) => gap.horizontal === line.horizontal && gap.at === line.at)
+    .reduce((left, gap) => cut(left, gap.start - line.start, gap.end - line.start), [{ from, to }])
+}
+
+/** O que a trena mede por dentro. Lado todo sem parede não desconta a espessura. */
+export function innerRect(house: House, room: Room): Rect {
+  const wall = (side: Side) => (standing(house, room, side, 0, sideLength(room, side)).length > 0 ? HALF_WALL : 0)
+  const left = wall('left')
+  const top = wall('top')
+  return {
+    x: room.x + left,
+    y: room.y + top,
+    width: room.width - left - wall('right'),
+    depth: room.depth - top - wall('bottom'),
+  }
+}
+
+/** Começo e fim do vão interno de um lado, a partir do começo do lado. */
+export function innerSpan(house: House, room: Room, side: Side): Stretch {
+  const inner = innerRect(house, room)
+  const [from, length] =
+    side === 'top' || side === 'bottom' ? [inner.x - room.x, inner.width] : [inner.y - room.y, inner.depth]
+  return { from, to: from + length }
+}
+
 /** Trechos do lado que têm parede, entre um canto interno e o outro. */
-export function walledStretches(_house: House, room: Room, side: Side): Stretch[] {
-  return [{ from: HALF_WALL, to: sideLength(room, side) - HALF_WALL }]
+export function walledStretches(house: House, room: Room, side: Side): Stretch[] {
+  const span = innerSpan(house, room, side)
+  return standing(house, room, side, span.from, span.to)
 }
 
 /** Trechos onde cabe uma abertura: com parede, sem outra abertura e sem parede atravessada. */
@@ -57,15 +88,18 @@ interface Near {
 /** Lado de cômodo mais próximo do ponto. Em parede dividida, vale o cômodo do lado do ponto. */
 export function nearestSide(house: House, p: Point): Near | null {
   const found = house.rooms.flatMap((room) =>
-    SIDES.map((side) => {
+    SIDES.flatMap((side) => {
       const line = roomEdge(room, side)
       const [u, v] = line.horizontal ? [p.x, p.y] : [p.y, p.x]
       const inward = side === 'top' || side === 'left' ? 1 : -1
+      const along = u - line.start
+      const pieces = standing(house, room, side, 0, sideLength(room, side))
+      if (pieces.length === 0) return []
       return {
         room,
         side,
-        distance: Math.hypot(u - clamp(u, line.start, line.end), v - line.at),
-        along: u - line.start,
+        distance: Math.min(...pieces.map((s) => Math.hypot(along - clamp(along, s.from, s.to), v - line.at))),
+        along,
         facing: (v - line.at) * inward >= 0,
       }
     }),
@@ -86,9 +120,10 @@ export function dragOpening(house: House, id: string, p: Point): { opening: Open
   const near = current && nearestSide(house, p)
   if (!current || !near) return null
   const { room, side, along } = near
-  const last = sideLength(room, side) - HALF_WALL - current.width
-  if (last < HALF_WALL) return null
-  const offset = clamp(snapOffset(along - current.width / 2), HALF_WALL, last)
+  const span = innerSpan(house, room, side)
+  const last = span.to - current.width
+  if (last < span.from) return null
+  const offset = clamp(snapOffset(along - current.width / 2), span.from, last)
   return {
     opening: { ...current, roomId: room.id, side, offset },
     valid: fits(freeStretches(house, room, side, id), offset, current.width),

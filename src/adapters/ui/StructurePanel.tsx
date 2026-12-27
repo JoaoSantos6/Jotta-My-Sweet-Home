@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { axisSize, HALF_WALL, innerSize } from '../../domain/house'
+import { joins, neighbors } from '../../domain/links'
+import { innerRect, innerSpan } from '../../domain/openings'
 import type { House, Opening, Room, Side } from '../../domain/house'
 import {
-  addRoom, emptyHouse, removeOpening, removeRoom, renameRoom, resizeRoom, updateOpening,
+  addRoom, emptyHouse, linkRooms, unlinkRooms, removeOpening, removeRoom, renameRoom, resizeRoom, updateOpening,
 } from '../../domain/structure'
 import { NumberField, TextField } from './fields'
 import type { Selection } from './selection'
@@ -90,6 +91,7 @@ export function StructurePanel({ house, apply, onSelect, onPlace }: Shared & Ask
 export function RoomPanel({ room, warnings, house, apply, onSelect, onPlace }: Shared & AskPlace & { room: Room; warnings: readonly string[] }) {
   const { id } = room
   const openings = house.openings.filter((o) => o.roomId === id)
+  const inner = innerRect(house, room)
 
   return (
     <section aria-label={room.name} key={id}>
@@ -98,8 +100,8 @@ export function RoomPanel({ room, warnings, house, apply, onSelect, onPlace }: S
         <button onClick={() => onSelect(null)}>Concluir</button>
       </div>
       <div className="row fields">
-        <NumberField id="largura" label="Largura (cm)" value={innerSize(room.width)} onCommit={(width) => apply((h) => resizeRoom(h, id, { width: axisSize(width) }))} />
-        <NumberField id="profundidade" label="Profund. (cm)" value={innerSize(room.depth)} onCommit={(depth) => apply((h) => resizeRoom(h, id, { depth: axisSize(depth) }))} />
+        <NumberField id="largura" label="Largura (cm)" value={inner.width} onCommit={(width) => apply((h) => resizeRoom(h, id, { width: width + room.width - inner.width }))} />
+        <NumberField id="profundidade" label="Profund. (cm)" value={inner.depth} onCommit={(depth) => apply((h) => resizeRoom(h, id, { depth: depth + room.depth - inner.depth }))} />
         <button onClick={() => { apply((h) => removeRoom(h, id)); onSelect(null) }}>Remover</button>
       </div>
       <p className="row hint" role="status">
@@ -107,6 +109,17 @@ export function RoomPanel({ room, warnings, house, apply, onSelect, onPlace }: S
       </p>
       <div className="row scroll">
         <OpeningButtons onPlace={onPlace} />
+        {neighbors(house, room).map((other) => {
+          const linked = house.links?.some((link) => joins(link, id, other.id))
+          return (
+            <button
+              key={`parede-${other.id}`}
+              onClick={() => apply((h) => (linked ? unlinkRooms(h, id, other.id) : linkRooms(h, id, other.id, 'open')))}
+            >
+              {linked ? 'Com parede' : 'Sem parede'} com {other.name}
+            </button>
+          )
+        })}
         {openings.map((o) => (
           <button key={o.id} className="soft" onClick={() => onSelect({ kind: 'opening', id: o.id })}>
             {kindName(o)}, {sideName(o.side).toLowerCase()}
@@ -122,6 +135,7 @@ export function OpeningPanel({ opening, house, apply, onSelect }: Shared & { ope
   const room = house.rooms.find((r) => r.id === roomId)
   const back = () => onSelect({ kind: 'room', id: roomId })
   const vertical = opening.side === 'left' || opening.side === 'right'
+  const lead = room ? innerSpan(house, room, opening.side).from : 0
   return (
     <section aria-label={kindName(opening)} key={id}>
       <div className="row">
@@ -139,8 +153,8 @@ export function OpeningPanel({ opening, house, apply, onSelect }: Shared & { ope
         <NumberField
           id="distancia"
           label={vertical ? 'Do canto de cima (cm)' : 'Da esquerda (cm)'}
-          value={opening.offset - HALF_WALL}
-          onCommit={(distance) => apply((h) => updateOpening(h, id, { offset: distance + HALF_WALL }))}
+          value={opening.offset - lead}
+          onCommit={(distance) => apply((h) => updateOpening(h, id, { offset: distance + lead }))}
         />
         <NumberField id="largura" label="Largura (cm)" value={opening.width} onCommit={(width) => apply((h) => updateOpening(h, id, { width }))} />
         <button onClick={() => { apply((h) => removeOpening(h, id)); back() }}>Remover</button>

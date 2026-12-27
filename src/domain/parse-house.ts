@@ -1,4 +1,4 @@
-import type { Furniture, House, Opening, Room } from './house'
+import type { Furniture, House, Link, Opening, Room } from './house'
 
 type Raw = Record<string, unknown>
 
@@ -42,6 +42,14 @@ const furniture = (r: Raw): Furniture => ({
   width: number(r.width, 1), depth: number(r.depth, 1), height: number(r.height, 1), rotation: number(r.rotation),
 })
 
+function links(value: unknown): Link[] {
+  if (!Array.isArray(value)) throw new InvalidHouse()
+  return value.map((entry) => {
+    const r = record(entry)
+    return { a: text(r.a), b: text(r.b), kind: oneOf(r.kind, ['open', 'merged']) }
+  })
+}
+
 /** Valida um dado vindo de fora. Devolve null se não for uma casa. */
 export function parseHouse(value: unknown): House | null {
   try {
@@ -50,6 +58,7 @@ export function parseHouse(value: unknown): House | null {
       rooms: list(raw.rooms, room),
       openings: list(raw.openings, opening),
       furniture: list(raw.furniture, furniture),
+      ...(raw.links === undefined ? {} : { links: links(raw.links) }),
     }
   } catch (error) {
     if (error instanceof InvalidHouse) return null
