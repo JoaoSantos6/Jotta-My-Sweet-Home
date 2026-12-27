@@ -4,10 +4,10 @@
 - TASK-001.04 — Ver a casa em 3D
 
 ## ⏭️ Próxima Tarefa
-- TASK-001.05 — Backup e publicacao
+- TASK-001.06 — Ajustes da revisao
 
 ## 📋 Backlog
-_(nenhuma)_
+- TASK-001.05 — Backup e publicacao
 
 ## ✅ Concluídas
 - [x] TASK-001.01 — Ver a casa em 2D (aprovada pelo QA em 2026-12-27)

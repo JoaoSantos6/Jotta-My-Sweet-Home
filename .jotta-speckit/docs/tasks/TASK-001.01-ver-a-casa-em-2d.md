@@ -50,3 +50,5 @@ Quem abre o app no celular vê o apartamento de exemplo em escala, e pode aproxi
 **Gate de performance:** N-A
 **Gate de segurança:** N-A
 **Warnings:** e2e de enquadrar compara só a escala; `src/application` ainda vazio; rótulo pode transbordar em cômodo pequeno (tratado na TASK-001.02).
+
+**Nota da revisão (2026-12-27):** o rótulo que transborda não entrou na TASK-001.02; está nos critérios da TASK-001.06.

@@ -31,6 +31,7 @@ Quem usa alterna com um toque para uma visão 3D da mesma casa e gira a câmera 
 - [ ] Os móveis aparecem com a posição, a orientação e as medidas do 2D (teste da conversão)
 - [ ] Arrastar com um dedo gira a câmera e a pinça aproxima; no 3D não há edição (roteiro e2e com toque simulado)
 - [ ] Sair do 3D libera a cena, e alternar 10 vezes não gera erro no console (roteiro e2e)
+- [ ] No site, o Three.js só é baixado ao abrir o 3D pela primeira vez (roteiro e2e)
 
 ### Relatório do QA
 _(pendente)_

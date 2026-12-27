@@ -33,6 +33,7 @@ Opção 1. As dependências apontam sempre para dentro: `adapters → applicatio
 
 - **Domínio** (`src/domain`): funções puras e tipos. Medidas em centímetros, ângulos em graus.
 - **Aplicação** (`src/application`): `HouseEditor` (casos de uso, desfazer/refazer) e os ports `HouseRepository` e `BackupExporter`.
+- **Importação do backup**: a interface lê o arquivo ou o texto colado e entrega o texto ao `HouseEditor`, que o valida antes de trocar a casa. Não exige port.
 - **Adapters de entrada** (`src/adapters/ui`): React; planta 2D em SVG; 3D em Three.js.
 - **Adapters de saída** (`src/adapters/storage`, `src/adapters/backup`): localStorage, memória, download e área de transferência.
 - **Composição** (`src/main.tsx`): único lugar que escolhe quais adapters usar.

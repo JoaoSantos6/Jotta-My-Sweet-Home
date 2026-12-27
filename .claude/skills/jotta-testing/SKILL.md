@@ -1,6 +1,6 @@
 ---
 category: testing
-applies_to: "**/*.test.ts"
+applies_to: "**/*.test.ts, **/*.test.tsx, e2e/**"
 updated_at: 2026-12-27
 source: generated
 status: approved
