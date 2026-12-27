@@ -1,0 +1,9 @@
+{
+  "skills": [
+    { "category": "architecture", "file": "architecture.skill.md", "source": "generated", "status": "approved" },
+    { "category": "testing", "file": "testing.skill.md", "source": "generated", "status": "approved" },
+    { "category": "lang-typescript", "file": "lang-typescript.skill.md", "source": "generated", "status": "approved" },
+    { "category": "frontend", "file": "frontend.skill.md", "source": "generated", "status": "approved" }
+  ],
+  "waived": []
+}
