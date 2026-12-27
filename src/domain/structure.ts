@@ -1,10 +1,12 @@
-import { clamp, houseBounds, nextId, sideLength, snap, SNAP } from './house'
+import { axisSize, clamp, HALF_WALL, houseBounds, innerSize, nextId, sideLength, snap, SNAP } from './house'
 import type { House, Opening, Rect, Room, Side } from './house'
 import type { Point } from './furniture'
 import { placeOpenings } from './walls'
 
+/** Limites do vão interno do cômodo. */
 export const ROOM_MIN = 50
 export const ROOM_MAX = 3000
+const fitSize = (axis: number) => clamp(axis, axisSize(ROOM_MIN), axisSize(ROOM_MAX))
 export const OPENING_MIN = 40
 /** Distância em que a borda de um cômodo gruda na de outro. */
 const MAGNET = 10
@@ -17,14 +19,24 @@ const updateRoom = (house: House, id: string, change: (room: Room) => Room): Hou
   rooms: house.rooms.map((room) => (room.id === id ? change(room) : room)),
 })
 
-/** Mantém a abertura dentro da parede em que ela está. */
+/** Mantém a abertura dentro do vão interno da parede em que ela está. */
 function fitOpening(opening: Opening, room: Room): Opening {
-  const length = sideLength(room, opening.side)
-  const width = clamp(opening.width, Math.min(OPENING_MIN, length), length)
-  return { ...opening, width, offset: clamp(opening.offset, 0, length - width) }
+  const inner = innerSize(sideLength(room, opening.side))
+  const width = clamp(opening.width, Math.min(OPENING_MIN, inner), inner)
+  return { ...opening, width, offset: clamp(opening.offset, HALF_WALL, HALF_WALL + inner - width) }
 }
 
-/** Cria um cômodo de 3 × 3 m à direita da casa. */
+/** Ajusta aos limites uma casa salva antes das regras atuais. */
+export function normalizeHouse(house: House): House {
+  const rooms = house.rooms.map((room) => ({ ...room, width: fitSize(room.width), depth: fitSize(room.depth) }))
+  const openings = house.openings.map((opening) => {
+    const room = rooms.find((r) => r.id === opening.roomId)
+    return room ? fitOpening(opening, room) : opening
+  })
+  return { ...house, rooms, openings }
+}
+
+/** Cria um cômodo com 3 × 3 m por dentro à direita da casa. */
 export function addRoom(house: House): House {
   const bounds = houseBounds(house)
   const id = nextId('r', house.rooms)
@@ -33,8 +45,8 @@ export function addRoom(house: House): House {
     name: `Cômodo ${id.slice(1)}`,
     x: bounds ? bounds.x + bounds.width : 0,
     y: bounds?.y ?? 0,
-    width: 300,
-    depth: 300,
+    width: axisSize(300),
+    depth: axisSize(300),
   }
   return { ...house, rooms: [...house.rooms, room] }
 }
@@ -62,8 +74,8 @@ export function moveRoom(house: House, id: string, to: Point): House {
 export function resizeRoom(house: House, id: string, size: Partial<Pick<Room, 'width' | 'depth'>>): House {
   const resized = updateRoom(house, id, (room) => ({
     ...room,
-    width: clamp(size.width ?? room.width, ROOM_MIN, ROOM_MAX),
-    depth: clamp(size.depth ?? room.depth, ROOM_MIN, ROOM_MAX),
+    width: fitSize(size.width ?? room.width),
+    depth: fitSize(size.depth ?? room.depth),
   }))
   const room = resized.rooms.find((r) => r.id === id)
   if (!room) return house
@@ -95,11 +107,11 @@ export function addOpening(house: House, roomId: string, kind: Opening['kind']):
   const width = kind === 'door' ? 80 : 120
   const id = nextId('o', house.openings)
   const candidates = (['top', 'right', 'bottom', 'left'] as const).flatMap((side) => {
-    const free = Math.max(0, sideLength(room, side) - width)
+    const free = Math.max(0, innerSize(sideLength(room, side)) - width)
     const middle = snap(free / 2)
     return Array.from({ length: Math.floor(free / SNAP) + 1 }, (_, i) => i * SNAP)
       .toSorted((a, b) => Math.abs(a - middle) - Math.abs(b - middle))
-      .map((offset) => fitOpening({ id, kind, roomId, side, offset, width }, room))
+      .map((distance) => fitOpening({ id, kind, roomId, side, offset: HALF_WALL + distance, width }, room))
   })
   // Sem lugar livre, entra assim mesmo e o usuário ajusta.
   const opening = candidates.find((candidate) => !isBlocked(house, candidate)) ?? candidates[0]!

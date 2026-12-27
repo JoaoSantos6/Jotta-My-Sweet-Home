@@ -1,4 +1,4 @@
-import { formatMeters, WALL_THICKNESS } from '../../domain/house'
+import { formatMeters, HALF_WALL, innerSize, WALL_THICKNESS } from '../../domain/house'
 import type { House, Rect } from '../../domain/house'
 import { computeWalls, placeOpenings, wallRect } from '../../domain/walls'
 import type { PlacedOpening } from '../../domain/walls'
@@ -62,19 +62,30 @@ export function RoomLabels({ house, scale }: { house: House; scale: number }) {
         const px = Math.min(14, (room.width * scale) / 8, (room.depth * scale) / 3)
         if (px < 8) return null
         const size = px / scale
+        const inside = {
+          x: room.x + HALF_WALL,
+          y: room.y + HALF_WALL,
+          width: innerSize(room.width),
+          depth: innerSize(room.depth),
+        }
+        // Nome comprido em cômodo estreito é abreviado para não passar da borda.
+        const chars = Math.max(2, Math.floor((room.width * scale * 0.9) / (px * 0.6)))
+        const name = room.name.length > chars ? `${room.name.slice(0, chars - 1)}…` : room.name
         return (
-          <text
-            key={room.id}
-            x={room.x + room.width / 2}
-            y={room.y + room.depth / 2}
-            fontSize={size}
-            strokeWidth={size / 4}
-          >
-            <tspan className="name">{room.name}</tspan>
-            <tspan x={room.x + room.width / 2} dy="1.15em">
-              {formatMeters(room.width)} × {formatMeters(room.depth)}
-            </tspan>
-          </text>
+          // A largura das letras é estimada: este recorte garante que nada passe da borda.
+          <svg key={room.id} {...box(inside)} viewBox={`${inside.x} ${inside.y} ${inside.width} ${inside.depth}`}>
+            <text
+              x={room.x + room.width / 2}
+              y={room.y + room.depth / 2}
+              fontSize={size}
+              strokeWidth={size / 4}
+            >
+              <tspan className="name">{name}</tspan>
+              <tspan x={room.x + room.width / 2} dy="1.15em">
+                {formatMeters(innerSize(room.width))} × {formatMeters(innerSize(room.depth))}
+              </tspan>
+            </text>
+          </svg>
         )
       })}
     </g>

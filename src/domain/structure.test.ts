@@ -5,7 +5,7 @@ import type { House } from './house'
 import { sampleHouse } from './sample-house'
 import { placeOpenings } from './walls'
 import {
-  addOpening, addRoom, emptyHouse, findRoomOverlaps, moveRoom, removeOpening, removeRoom, renameRoom, resizeRoom, updateOpening,
+  addOpening, addRoom, emptyHouse, findRoomOverlaps, moveRoom, normalizeHouse, removeOpening, removeRoom, renameRoom, resizeRoom, updateOpening,
 } from './structure'
 
 const room = (house: House, id: string) => house.rooms.find((r) => r.id === id)!
@@ -13,7 +13,7 @@ const opening = (house: House, id: string) => house.openings.find((o) => o.id ==
 
 test('cômodo novo nasce ao lado da casa, sem sobrepor; em casa vazia, na origem', () => {
   const house = addRoom(sampleHouse)
-  expect(room(house, 'r6')).toMatchObject({ x: 700, y: 0, width: 300, depth: 300 })
+  expect(room(house, 'r6')).toMatchObject({ x: 700, y: 0, width: 310, depth: 310 })
   expect(findRoomOverlaps(house).size).toBe(0)
   expect(room(addRoom(emptyHouse), 'r1')).toMatchObject({ x: 0, y: 0 })
 })
@@ -29,23 +29,32 @@ test('mover encaixa de 5 em 5 cm e gruda na borda do vizinho', () => {
   expect(room(moveRoom(house, 'r6', { x: 709, y: 233 }), 'r6')).toMatchObject({ x: 700, y: 240 })
 })
 
-test('medidas do cômodo respeitam os limites', () => {
-  expect(room(resizeRoom(sampleHouse, 'r1', { width: 1, depth: 99999 }), 'r1')).toMatchObject({ width: 50, depth: 3000 })
+test('os limites do cômodo valem para o vão interno', () => {
+  expect(room(resizeRoom(sampleHouse, 'r1', { width: 1, depth: 99999 }), 'r1')).toMatchObject({ width: 60, depth: 3010 })
 })
 
-test('encolher o cômodo mantém a abertura dentro da parede', () => {
+test('encolher o cômodo mantém a abertura dentro do vão interno', () => {
   const house = resizeRoom(sampleHouse, 'r1', { width: 150 })
-  expect(opening(house, 'o6')).toMatchObject({ width: 150, offset: 0 })
-  expect(opening(resizeRoom(sampleHouse, 'r1', { width: 250 }), 'o6')).toMatchObject({ width: 180, offset: 70 })
+  expect(opening(house, 'o6')).toMatchObject({ width: 140, offset: 5 })
+  expect(opening(resizeRoom(sampleHouse, 'r1', { width: 250 }), 'o6')).toMatchObject({ width: 180, offset: 65 })
 })
 
-test('abertura nunca passa do tamanho da parede ao mudar lado, distância ou largura', () => {
+test('abertura nunca passa do vão interno ao mudar lado, distância ou largura', () => {
   const house = addOpening(sampleHouse, 'r3', 'window')
   const id = house.openings.at(-1)!.id
-  expect(opening(updateOpening(house, id, { offset: 9999 }), id)).toMatchObject({ offset: 160, width: 120 })
-  expect(opening(updateOpening(house, id, { width: 9999 }), id)).toMatchObject({ offset: 0, width: 280 })
-  expect(opening(updateOpening(house, id, { side: 'left', width: 200 }), id)).toMatchObject({ offset: 0, width: 160 })
-  expect(opening(updateOpening(house, id, { width: 1, offset: -5 }), id)).toMatchObject({ offset: 0, width: 40 })
+  expect(opening(updateOpening(house, id, { offset: 9999 }), id)).toMatchObject({ offset: 155, width: 120 })
+  expect(opening(updateOpening(house, id, { width: 9999 }), id)).toMatchObject({ offset: 5, width: 270 })
+  expect(opening(updateOpening(house, id, { side: 'left', width: 200 }), id)).toMatchObject({ offset: 5, width: 150 })
+  expect(opening(updateOpening(house, id, { width: 1, offset: -5 }), id)).toMatchObject({ offset: 5, width: 40 })
+})
+
+test('casa salva com medida fora dos limites é ajustada ao abrir', () => {
+  const old = {
+    ...sampleHouse,
+    openings: [{ id: 'o1', kind: 'door' as const, roomId: 'r1', side: 'top' as const, offset: 0, width: 420 }],
+  }
+  expect(opening(normalizeHouse(old), 'o1')).toMatchObject({ offset: 5, width: 410 })
+  expect(normalizeHouse(sampleHouse)).toEqual(sampleHouse)
 })
 
 test('aberturas novas não caem em cima de outras, nem das do cômodo vizinho', () => {

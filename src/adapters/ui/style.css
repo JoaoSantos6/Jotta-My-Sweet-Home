@@ -28,6 +28,7 @@ h1, h2, p { margin: 0; }
 button, input { font: inherit; color: inherit; }
 button {
   min-height: 44px;
+  min-width: 44px;
   padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -101,8 +102,9 @@ h2 { font-size: 18px; font-weight: 600; }
 .structure .furniture { opacity: 0.35; pointer-events: none; }
 .structure .hit { pointer-events: all; cursor: pointer; }
 .structure .floor { cursor: grab; }
-.structure .floor.conflict { fill: color-mix(in srgb, var(--alert) 55%, var(--floor)); }
-.structure .floor.selected { fill: #5f95f0; }
+/* Os pisos mantêm contraste de 4,5:1 com os rótulos brancos. */
+.structure .floor.conflict { fill: color-mix(in srgb, var(--alert) 30%, var(--floor)); }
+.structure .floor.selected { fill: #2f6fd0; stroke: var(--accent); stroke-width: 4; vector-effect: non-scaling-stroke; }
 .structure .selected path { stroke: var(--accent); stroke-width: 5; }
 .clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tools > :last-child { order: 2; }

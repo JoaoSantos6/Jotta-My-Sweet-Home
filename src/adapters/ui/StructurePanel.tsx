@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { axisSize, HALF_WALL, innerSize } from '../../domain/house'
 import type { House, Opening, Room, Side } from '../../domain/house'
 import {
   addOpening, addRoom, emptyHouse, removeOpening, removeRoom, renameRoom, resizeRoom, updateOpening,
@@ -75,12 +76,12 @@ export function RoomPanel({ room, warnings, house, apply, onSelect }: Shared & {
         <button onClick={() => onSelect(null)}>Concluir</button>
       </div>
       <div className="row fields">
-        <NumberField id="largura" label="Largura (cm)" value={room.width} onCommit={(width) => apply((h) => resizeRoom(h, id, { width }))} />
-        <NumberField id="profundidade" label="Profund. (cm)" value={room.depth} onCommit={(depth) => apply((h) => resizeRoom(h, id, { depth }))} />
+        <NumberField id="largura" label="Largura (cm)" value={innerSize(room.width)} onCommit={(width) => apply((h) => resizeRoom(h, id, { width: axisSize(width) }))} />
+        <NumberField id="profundidade" label="Profund. (cm)" value={innerSize(room.depth)} onCommit={(depth) => apply((h) => resizeRoom(h, id, { depth: axisSize(depth) }))} />
         <button onClick={() => { apply((h) => removeRoom(h, id)); onSelect(null) }}>Remover</button>
       </div>
       <p className="row hint" role="status">
-        {warnings.length > 0 ? <span className="warning clip">Está por cima de: {warnings.join(', ')}</span> : 'Medidas até o meio da parede (10 cm de espessura).'}
+        {warnings.length > 0 ? <span className="warning clip">Está por cima de: {warnings.join(', ')}</span> : 'Medidas por dentro, de parede a parede.'}
       </p>
       <div className="row scroll">
         <button onClick={() => createOpening('door')}>+ Porta</button>
@@ -117,8 +118,8 @@ export function OpeningPanel({ opening, house, apply, onSelect }: Shared & { ope
         <NumberField
           id="distancia"
           label={vertical ? 'Do canto de cima (cm)' : 'Da esquerda (cm)'}
-          value={opening.offset}
-          onCommit={(offset) => apply((h) => updateOpening(h, id, { offset }))}
+          value={opening.offset - HALF_WALL}
+          onCommit={(distance) => apply((h) => updateOpening(h, id, { offset: distance + HALF_WALL }))}
         />
         <NumberField id="largura" label="Largura (cm)" value={opening.width} onCommit={(width) => apply((h) => updateOpening(h, id, { width }))} />
         <button onClick={() => { apply((h) => removeOpening(h, id)); back() }}>Remover</button>

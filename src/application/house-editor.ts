@@ -1,4 +1,5 @@
 import type { House } from '../domain/house'
+import { normalizeHouse } from '../domain/structure'
 import type { HouseRepository } from './house-repository'
 
 export interface EditorState {
@@ -30,7 +31,7 @@ export class HouseEditor {
   /** Abre a casa salva ou, se não houver ou não der para ler, a casa inicial. */
   static async open(repository: HouseRepository, initial: House): Promise<HouseEditor> {
     try {
-      return new HouseEditor(repository, (await repository.load()) ?? initial, true)
+      return new HouseEditor(repository, normalizeHouse((await repository.load()) ?? initial), true)
     } catch {
       return new HouseEditor(repository, initial, false)
     }

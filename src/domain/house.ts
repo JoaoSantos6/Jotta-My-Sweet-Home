@@ -48,6 +48,11 @@ export interface House {
 }
 
 export const WALL_THICKNESS = 10
+/** Quanto a parede avança para dentro de cada lado do cômodo. */
+export const HALF_WALL = WALL_THICKNESS / 2
+/** Vão interno (o que a trena mede) a partir da medida pelo eixo das paredes, e o contrário. */
+export const innerSize = (axis: number) => axis - WALL_THICKNESS
+export const axisSize = (inner: number) => inner + WALL_THICKNESS
 /** Encaixe de móveis e cômodos. */
 export const SNAP = 5
 

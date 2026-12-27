@@ -6,7 +6,7 @@ const roomX = async () => (await page.locator('[data-room=r1]').boundingBox()).x
 
 const labels = await page.locator('.labels').textContent()
 for (const name of ['Sala', 'Cozinha', 'Banheiro', 'Quarto', 'Escritório']) check(labels.includes(name), `mostra ${name}`)
-check(labels.includes('4,20 m × 4,00 m'), 'mostra as medidas em metros')
+check(labels.includes('4,10 m × 3,90 m'), 'mostra o vão interno em metros')
 
 const [sala, cozinha] = await Promise.all(['r1', 'r2'].map((id) => page.locator(`[data-room=${id}]`).boundingBox()))
 check(Math.abs(sala.width / cozinha.width - 420 / 280) < 0.01, 'cômodos em escala')
