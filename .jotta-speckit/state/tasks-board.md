@@ -22,3 +22,4 @@
 - [x] TASK-002.03 — Tirar a parede entre comodos (aprovada pelo QA em 2026-12-27)
 - [x] TASK-002.04 — Juntar pedacos num comodo so (aprovada pelo QA em 2026-12-27)
 - [x] TASK-003.01 — Medidas que nao mudam sozinhas (aprovada pelo QA em 2026-12-27)
+- [x] TASK-003.02 — Crescer para o lado livre (aprovada pelo QA em 2026-12-27)

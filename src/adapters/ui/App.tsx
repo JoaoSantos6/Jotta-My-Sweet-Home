@@ -9,6 +9,7 @@ import { addFurniture } from '../../domain/furniture'
 import type { Point } from '../../domain/furniture'
 import type { House, Opening } from '../../domain/house'
 import { placeOpening } from '../../domain/openings'
+import { joins } from '../../domain/links'
 import { findRoomOverlaps } from '../../domain/structure'
 import { BackupPanel } from './BackupPanel'
 import { CatalogPanel } from './CatalogPanel'
@@ -16,7 +17,7 @@ import { FurniturePanel } from './FurniturePanel'
 import { Plan2D } from './Plan2D'
 import type { Mode, Selection } from './selection'
 import { BackupIcon, UndoIcon } from './icons'
-import { OpeningPanel, RoomPanel, StructurePanel, PlacingPanel } from './StructurePanel'
+import { LinkPanel, OpeningPanel, RoomPanel, StructurePanel, PlacingPanel } from './StructurePanel'
 import './style.css'
 
 type View = '2d' | '3d'
@@ -82,6 +83,12 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
     if (opening) return <OpeningPanel {...shared} opening={opening} />
     const room = selection?.kind === 'room' && house.rooms.find((r) => r.id === selection.id)
     if (room) return <RoomPanel {...shared} onPlace={askPlace} room={room} warnings={findRoomOverlaps(house).get(room.id) ?? []} />
+    if (selection?.kind === 'link') {
+      const [a, b] = selection.id.split('|') as [string, string]
+      const open = house.links?.some((link) => link.kind === 'open' && joins(link, a, b))
+      const [first, second] = [a, b].map((id) => house.rooms.find((r) => r.id === id))
+      if (open && first && second) return <LinkPanel {...shared} first={first} second={second} />
+    }
     return <StructurePanel {...shared} onPlace={askPlace} />
   }
 

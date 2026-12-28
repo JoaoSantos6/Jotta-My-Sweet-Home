@@ -33,6 +33,8 @@ interface Props {
 
 interface Drag {
   readonly target: Selection
+  /** O que um toque sem arraste seleciona, quando não é o próprio alvo. */
+  readonly tap?: Selection
   /** Do dedo até a posição do item, em cm. */
   readonly grab: Point
   readonly to: Point | null
@@ -101,8 +103,8 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, 
   })
 
   function targetOf(e: React.PointerEvent): Drag | null {
-    const { furniture: furnitureId, room: roomId, opening: openingId } =
-      (e.target as Element).closest<SVGElement>('[data-furniture],[data-room],[data-opening]')?.dataset ?? {}
+    const { furniture: furnitureId, room: roomId, opening: openingId, link } =
+      (e.target as Element).closest<SVGElement>('[data-furniture],[data-room],[data-opening],[data-link]')?.dataset ?? {}
     const p = view.toHouse(e.clientX, e.clientY)
     const grabbing = (kind: Selection['kind'], item: Point & { id: string }): Drag => ({
       target: { kind, id: item.id },
@@ -114,6 +116,12 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, 
       return item ? grabbing('furniture', item) : null
     }
     if (openingId) return grabbing('opening', { id: openingId, ...p })
+    if (link) {
+      // Tocar na linha a seleciona; arrastar a partir dela move o cômodo que está sob o dedo.
+      const pair = house.rooms.filter((r) => link.split('|').includes(r.id))
+      const under = pair.find((r) => p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.depth) ?? pair[0]
+      return under ? { ...grabbing('room', under), tap: { kind: 'link', id: link } } : null
+    }
     const room = house.rooms.find((r) => r.id === roomId)
     return room ? grabbing('room', room) : null
   }
@@ -166,7 +174,7 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, 
     if (drag) {
       // Só seleciona ao soltar: trocar o painel redimensiona a planta e faria o móvel saltar no meio do gesto.
       if (drag.to) onChange((h) => move(h, drag, true))
-      onSelect(drag.target)
+      onSelect(drag.to ? drag.target : (drag.tap ?? drag.target))
     } else if (pressed.current && !pressed.current.moved) {
       if (placing) onPlace(view.toHouse(e.clientX, e.clientY), TAP_REACH / view.camera.scale)
       else onSelect(null)
@@ -181,7 +189,7 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, 
     updateDrag(null)
   }
 
-  const active = drag?.target ?? selection
+  const active = (drag && !drag.to ? drag.tap : undefined) ?? drag?.target ?? selection
 
   return (
     <div className="stage">
@@ -197,7 +205,7 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, 
       >
         <g transform={view.transform} data-scale={view.camera.scale}>
           <Floors house={shown} selected={active?.kind === 'room' ? active.id : undefined} warned={overlaps} />
-          <Walls house={shown} scale={view.camera.scale} selected={active?.kind === 'opening' ? active.id : undefined} />
+          <Walls house={shown} scale={view.camera.scale} selected={active?.kind === 'opening' || active?.kind === 'link' ? active.id : undefined} />
           {furniture.map((f) => (
             <g
               key={f.id}

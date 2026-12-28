@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 export function UndoIcon({ flip = false }: { flip?: boolean }) {
   return (
     <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" style={flip ? { transform: 'scaleX(-1)' } : undefined}>
@@ -23,3 +25,31 @@ export function BackupIcon() {
     </svg>
   )
 }
+
+const Drawing = ({ children }: { children: ReactNode }) => (
+  <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">{children}</svg>
+)
+
+/** Os desenhos mostram como a planta fica depois do toque. */
+export const OpenIcon = () => (
+  <Drawing>
+    <path d="M3 5h18v14H3z" />
+    <path d="M12 6v12" strokeDasharray="2.5 2.5" />
+  </Drawing>
+)
+export const JoinIcon = () => (
+  <Drawing>
+    <path d="M3 5h18v14H3z" />
+  </Drawing>
+)
+export const DivideIcon = () => (
+  <Drawing>
+    <path d="M3 5h18v14H3z" />
+    <path d="M12 5v14" strokeWidth="4" />
+  </Drawing>
+)
+export const SplitIcon = () => (
+  <Drawing>
+    <path d="M2 5h8v14H2zM16 5h6v14h-6zM11.5 12h3M13 10l2 2-2 2" />
+  </Drawing>
+)

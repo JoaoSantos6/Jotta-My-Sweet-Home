@@ -1,12 +1,14 @@
 import { Fragment, useState } from 'react'
+import type { ReactNode } from 'react'
 import { joins, lostWalls, namerOf, neighbors, piecesOf, roomName } from '../../domain/links'
 import { innerRect, innerSpan } from '../../domain/openings'
 import { formatMeters, houseBounds } from '../../domain/house'
 import type { House, Opening, Room, Side } from '../../domain/house'
 import {
-  addRoom, emptyHouse, linkRooms, splitRoom, unlinkRooms, removeOpening, removeRoom, renameRoom, resizeRoom, updateOpening,
+  addRoom, divideRooms, emptyHouse, linkRooms, splitRoom, removeOpening, removeRoom, renameRoom, resizeRoom, updateOpening,
 } from '../../domain/structure'
 import { NumberField, TextField } from './fields'
+import { DivideIcon, JoinIcon, OpenIcon, SplitIcon } from './icons'
 import type { Selection } from './selection'
 
 interface Shared {
@@ -106,7 +108,6 @@ export function RoomPanel({ room, warnings, house, apply, onSelect, onPlace }: S
     const after = apply((h) => resizeRoom(h, id, size))
     setReturned({ house: after, id, walls: lostWalls(house, after) })
   }
-  const outside = neighbors(house, room).filter((other) => !pieces.has(other.id))
 
   return (
     <section aria-label={name} key={id}>
@@ -119,6 +120,7 @@ export function RoomPanel({ room, warnings, house, apply, onSelect, onPlace }: S
         <NumberField id="profundidade" label="Profund. (cm)" value={inner.depth} onCommit={(depth) => resize({ depth: depth + room.depth - inner.depth })} />
         <button onClick={() => { apply((h) => removeRoom(h, id)); onSelect(null) }}>Remover</button>
       </div>
+      <LinkButtons room={room} house={house} apply={apply} />
       <p className="row hint status" role="status">
         {walls.length > 0 ? (
           <span className="warning returned">
@@ -137,27 +139,86 @@ export function RoomPanel({ room, warnings, house, apply, onSelect, onPlace }: S
       </p>
       <div className="row scroll">
         <OpeningButtons onPlace={onPlace} />
-        {pieces.size > 1 && <button onClick={() => apply((h) => splitRoom(h, id))}>Separar este pedaço</button>}
-        {[...new Set(outside.map((other) => namerOf(house, other.id)!.id))].map((namer) => {
-          const others = outside.filter((other) => namerOf(house, other.id)!.id === namer)
-          // Um botão por cômodo vizinho, mesmo que ele encoste com mais de um pedaço.
-          const theirs = roomName(house, namer)
-          const linked = others.some((other) => house.links?.some((link) => joins(link, id, other.id)))
-          const toggle = linked ? unlinkRooms : (h: House, a: string, b: string) => linkRooms(h, a, b, 'open')
-          return (
-            <Fragment key={`ligar-${namer}`}>
-              <button onClick={() => apply((h) => linkRooms(h, id, others[0]!.id, 'merged'))}>Juntar com {theirs}</button>
-              <button onClick={() => apply((h) => others.reduce((next, other) => toggle(next, id, other.id), h))}>
-                {linked ? 'Com parede' : 'Sem parede'} com {theirs}
-              </button>
-            </Fragment>
-          )
-        })}
         {openings.map((o) => (
           <button key={o.id} className="soft" onClick={() => onSelect({ kind: 'opening', id: o.id })}>
             {kindName(o)}, {sideName(o.side).toLowerCase()}
           </button>
         ))}
+      </div>
+    </section>
+  )
+}
+
+/** Um botão com o desenho do resultado. Os de destaque são os que levantam ou separam paredes. */
+function Action({ icon, split, onClick, children }: { icon: ReactNode; split?: boolean; onClick(): void; children: ReactNode }) {
+  return (
+    <button className={split ? 'action split' : 'action'} onClick={onClick}>
+      {icon}
+      <span>{children}</span>
+    </button>
+  )
+}
+
+/** Vizinhos do pedaço, um por cômodo, mesmo que ele encoste com mais de um pedaço. */
+function neighborRooms(house: House, room: Room) {
+  const pieces = piecesOf(house, room.id)
+  const outside = neighbors(house, room).filter((other) => !pieces.has(other.id))
+  return [...new Set(outside.map((other) => namerOf(house, other.id)!.id))].map((namer) => {
+    const others = outside.filter((other) => namerOf(house, other.id)!.id === namer)
+    return {
+      namer,
+      others,
+      name: roomName(house, namer),
+      open: others.some((other) => house.links?.some((link) => joins(link, room.id, other.id))),
+    }
+  })
+}
+
+function LinkButtons({ room, house, apply }: { room: Room; house: House; apply: Shared['apply'] }) {
+  const { id } = room
+  const composed = piecesOf(house, id).size > 1
+  const around = neighborRooms(house, room)
+  return (
+    <div className="row scroll links" role="group" aria-label="Paredes com os vizinhos">
+      {composed && (
+        <Action split icon={<SplitIcon />} onClick={() => apply((h) => splitRoom(h, id))}>Separar este pedaço</Action>
+      )}
+      {around.filter((n) => n.open).map((n) => (
+        <Action split key={n.namer} icon={<DivideIcon />} onClick={() => apply((h) => divideRooms(h, id, n.namer))}>
+          Dividir de {n.name}
+        </Action>
+      ))}
+      {around.map((n) => (
+        <Fragment key={n.namer}>
+          {!n.open && (
+            <Action icon={<OpenIcon />} onClick={() => apply((h) => n.others.reduce((next, o) => linkRooms(next, id, o.id, 'open'), h))}>
+              Abrir para {n.name}
+            </Action>
+          )}
+          <Action icon={<JoinIcon />} onClick={() => apply((h) => linkRooms(h, id, n.others[0]!.id, 'merged'))}>
+            Juntar com {n.name}
+          </Action>
+        </Fragment>
+      ))}
+      {!composed && around.length === 0 && <span className="hint">Nenhum cômodo encostado neste.</span>}
+    </div>
+  )
+}
+
+/** Painel da linha tracejada entre dois cômodos. */
+export function LinkPanel({ first, second, house, apply, onSelect }: Shared & { first: Room; second: Room }) {
+  // O primeiro do título é o mais à esquerda e, no empate, o mais acima.
+  const [a, b] = [first, second].toSorted((p, q) => p.x - q.x || p.y - q.y) as [Room, Room]
+  const done = () => onSelect({ kind: 'room', id: a.id })
+  return (
+    <section aria-label="Cômodos sem parede entre si">
+      <div className="row">
+        <div className="title"><h2>{roomName(house, a.id)} e {roomName(house, b.id)}: sem parede</h2></div>
+        <button onClick={() => onSelect(null)}>Concluir</button>
+      </div>
+      <div className="row even">
+        <Action split icon={<DivideIcon />} onClick={() => { apply((h) => divideRooms(h, a.id, b.id)); done() }}>Dividir</Action>
+        <Action icon={<JoinIcon />} onClick={() => { apply((h) => linkRooms(h, a.id, b.id, 'merged')); done() }}>Juntar</Action>
       </div>
     </section>
   )

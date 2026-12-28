@@ -6,7 +6,7 @@ import type { House } from './house'
 import { openSegments, piecesOf, roomName } from './links'
 import { parseHouse } from './parse-house'
 import { sampleHouse } from './sample-house'
-import { linkRooms, moveRoom, normalizeHouse, removeRoom, renameRoom, resizeRoom, splitRoom } from './structure'
+import { divideRooms, linkRooms, moveRoom, normalizeHouse, removeRoom, renameRoom, resizeRoom, splitRoom } from './structure'
 import { computeWalls } from './walls'
 
 const piece = (house: House, id: string) => house.rooms.find((r) => r.id === id)!
@@ -75,4 +75,13 @@ test('depois de separar o pedaço que dava o nome, o cômodo não troca de nome 
   const split = splitRoom(all, 'r1')
   expect(roomName(split, 'r3')).toBe('Cozinha')
   expect(roomName(resizeRoom(split, 'r3', { width: 900 }), 'r2')).toBe('Cozinha')
+})
+
+test('dividir dois cômodos devolve todas as paredes entre eles, de qualquer lado que se peça', () => {
+  const house = linkRooms(el, 'r3', 'r1', 'open')
+  expect(openSegments(house).filter((s) => s.link.kind === 'open').length).toBeGreaterThan(0)
+  for (const [a, b] of [['r1', 'r3'], ['r3', 'r2']] as const) {
+    const divided = divideRooms(linkRooms(house, 'r3', 'r2', 'open'), a, b)
+    expect(divided.links!.filter((link) => link.kind === 'open')).toEqual([])
+  }
 })

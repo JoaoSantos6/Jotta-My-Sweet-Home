@@ -93,6 +93,11 @@ h2 { font-size: 18px; font-weight: 600; }
 .switch button { border-color: transparent; }
 .switch [aria-pressed='true'] { background: var(--plan); }
 /* Altura fixa: um aviso não pode mudar o tamanho da planta. */
+.action { display: flex; align-items: center; justify-content: center; gap: 6px; }
+/* Levantar ou separar parede salta aos olhos. */
+.split { background: var(--accent); border-color: transparent; color: #10213f; font-weight: 600; }
+.link.selected .open-link { stroke: var(--accent); }
+.links { min-height: 46px; }
 .status { position: relative; height: 36px; line-height: 1.25; overflow: hidden; }
 /* Aviso de várias paredes cresce para cima, por cima do que houver. */
 .status:has(.returned) { overflow: visible; }

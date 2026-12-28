@@ -152,6 +152,15 @@ export function unlinkRooms(house: House, a: string, b: string): House {
   return settle({ ...house, links: (house.links ?? []).filter((link) => !joins(link, a, b)) }, house)
 }
 
+/** Devolve todas as paredes entre os cômodos destes dois pedaços. */
+export function divideRooms(house: House, a: string, b: string): House {
+  const [first, second] = [piecesOf(house, a), piecesOf(house, b)]
+  const between = (house.links ?? []).filter(
+    (link) => link.kind === 'open' && ((first.has(link.a) && second.has(link.b)) || (first.has(link.b) && second.has(link.a))),
+  )
+  return between.reduce((next, link) => unlinkRooms(next, link.a, link.b), house)
+}
+
 /** Ajusta aos limites uma casa salva antes das regras atuais. */
 export function normalizeHouse(house: House): House {
   const rooms = house.rooms.map((room) => ({ ...room, width: fitSize(room.width), depth: fitSize(room.depth) }))

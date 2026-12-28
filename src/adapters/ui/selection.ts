@@ -2,6 +2,7 @@
 export type Mode = 'furniture' | 'structure'
 
 export interface Selection {
-  readonly kind: 'furniture' | 'room' | 'opening'
+  /** `link`: a linha tracejada entre dois pedaços; o id é "a|b". */
+  readonly kind: 'furniture' | 'room' | 'opening' | 'link'
   readonly id: string
 }

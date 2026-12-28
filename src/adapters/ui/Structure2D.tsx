@@ -33,16 +33,29 @@ export function Walls({ house, scale, selected }: { house: House; scale: number;
       ))}
       {openSegments(house)
         .filter(({ link }) => link.kind === 'open')
-        .map(({ horizontal, at, start, end, link }) => (
-          <line
-            key={`${link.a}-${link.b}`}
-            className="open-link"
-            x1={horizontal ? start : at}
-            y1={horizontal ? at : start}
-            x2={horizontal ? end : at}
-            y2={horizontal ? at : end}
-          />
-        ))}
+        .map(({ horizontal, at, start, end, link }) => {
+          const id = `${link.a}|${link.b}`
+          const touch = 44 / scale
+          return (
+            <g key={id} data-link={id} className={id === selected ? 'link selected' : 'link'}>
+              <line
+                className="open-link"
+                x1={horizontal ? start : at}
+                y1={horizontal ? at : start}
+                x2={horizontal ? end : at}
+                y2={horizontal ? at : end}
+              />
+              {/* A linha é fina: a área de toque tem 44 px. Portas e janelas ficam por cima. */}
+              <rect
+                className="hit"
+                x={horizontal ? start : at - touch / 2}
+                y={horizontal ? at - touch / 2 : start}
+                width={horizontal ? end - start : touch}
+                height={horizontal ? touch : end - start}
+              />
+            </g>
+          )
+        })}
       {placeOpenings(house).map((placed) => (
         <OpeningSymbol key={placed.opening.id} placed={placed} touch={44 / scale} selected={placed.opening.id === selected} />
       ))}

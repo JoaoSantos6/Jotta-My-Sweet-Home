@@ -11,7 +11,7 @@ const labels = () => page.locator('.labels').textContent()
 
 await button('Planta').click()
 await button('Sala').click()
-await page.getByRole('button', { name: /^(Sem parede com|Abrir para) Cozinha$/ }).click()
+await button('Abrir para Cozinha').click()
 await button('Concluir').click()
 await button('Cozinha').click()
 await type('Profund. (cm)', '390')
