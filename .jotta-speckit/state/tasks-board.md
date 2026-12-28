@@ -1,13 +1,14 @@
-# Task Board — SPEC-005
+# Task Board — SPEC-006
 
 ## 🔄 Tarefa Atual
-- Nenhuma: SPEC-005 concluída, aguarda o teste do usuário
+- Nenhuma: SPEC-006 aguarda a revisão do usuário e a escolha do modelo
 
 ## ⏭️ Próxima Tarefa
-- Nenhuma planejada
+- TASK-006.01 — Escolher um móvel no 3D
 
 ## 📋 Backlog
-- TASK-001.05 — Backup e publicacao (código pronto; falta ligar o GitHub Pages)
+- TASK-006.02 — Mudar a cor do móvel
+- TASK-001.05 — Backup e publicacao (site no ar; falta encerrar a tarefa)
 
 ## ✅ Concluídas
 - [x] TASK-001.01 — Ver a casa em 2D (aprovada pelo QA em 2026-12-27)
