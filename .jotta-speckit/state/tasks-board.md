@@ -1,12 +1,14 @@
-# Task Board — SPEC-003
+# Task Board — SPEC-004
 
 ## 🔄 Tarefa Atual
-- Nenhuma: SPEC-003 concluída, aguarda o teste do usuário
+- TASK-004.01 — Escolher para onde a porta abre (aprovada pelo Juiz; aguarda revisão do usuário)
 
 ## ⏭️ Próxima Tarefa
-- Nenhuma planejada
+- TASK-004.02 — Porta de correr
 
 ## 📋 Backlog
+- TASK-004.03 — Mover a vista sem levar comodos
+- TASK-004.04 — Manter as paredes encostadas
 - TASK-001.05 — Backup e publicacao (código pronto; falta ligar o GitHub Pages)
 
 ## ✅ Concluídas
