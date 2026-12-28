@@ -35,6 +35,7 @@ for (const [width, height] of [[390, 844], [360, 640]]) {
       await touch(page, [[[100, y], [220, y]]])
       await touch(page, [[[150, y], [90, y]], [[210, y], [270, y]]])
       await touch(page, [[[150, y], [190, y + 30]], [[250, y], [290, y + 30]]])
+      check(!(await same()), `os gestos mudaram a vista antes de ${go}`)
       await button(go).click()
       await page.waitForTimeout(700)
       check(await same(), `${go} volta à mesma vista (${name})`)

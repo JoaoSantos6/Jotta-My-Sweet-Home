@@ -3,7 +3,7 @@ id: SPEC-005
 titulo: "Ver cada cômodo de perto no 3D"
 prd: n/a                    # nível médio não gera PRD
 adr: [ADR-001, ADR-002]
-status: aprovada
+status: concluida
 data: 2026-12-28
 dificuldade: medio
 refatoracao: false

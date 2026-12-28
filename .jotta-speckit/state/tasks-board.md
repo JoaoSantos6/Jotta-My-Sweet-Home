@@ -1,15 +1,12 @@
 # Task Board — SPEC-005
 
 ## 🔄 Tarefa Atual
-- Nenhuma: SPEC-005 aguarda a revisão do usuário e a escolha do modelo
+- Nenhuma: SPEC-005 concluída, aguarda o teste do usuário
 
 ## ⏭️ Próxima Tarefa
-- TASK-005.01 — Ir até um cômodo pela barra
+- Nenhuma planejada
 
 ## 📋 Backlog
-- TASK-005.02 — Ver dentro do cômodo escolhido
-- TASK-005.03 — Aproximar onde estão os dedos
-- TASK-005.04 — Enquadrar a casa sem cortes (opcional)
 - TASK-001.05 — Backup e publicacao (código pronto; falta ligar o GitHub Pages)
 
 ## ✅ Concluídas
@@ -33,3 +30,4 @@
 - [x] TASK-005.01 — Ir ate um comodo pela barra (aprovada pelo QA em 2026-12-28)
 - [x] TASK-005.02 — Ver dentro do comodo escolhido (aprovada pelo QA em 2026-12-28)
 - [x] TASK-005.03 — Aproximar onde estao os dedos (aprovada pelo QA em 2026-12-28)
+- [x] TASK-005.04 — Enquadrar a casa sem cortes (aprovada pelo QA em 2026-12-28)

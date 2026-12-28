@@ -12,6 +12,9 @@ export const OPENING = new Spherical().setFromVector3(new Vector3(0.45, 1.15, 0.
 
 export const floorCenter = (r: Rect) => new Vector3((r.x + r.width / 2) * M, 0, (r.y + r.depth / 2) * M)
 
+/** Fração da tela usada: um respiro para as paredes não encostarem na borda. */
+const ROOM_TO_BREATHE = 0.98
+
 /** Os 8 cantos do piso e das paredes, contando a metade da parede que passa do cômodo. */
 export function corners(r: Rect): Vector3[] {
   const half = WALL_THICKNESS / 2
@@ -45,7 +48,8 @@ export function fitDistance(
       const seen = point.clone().applyMatrix4(camera.matrixWorldInverse)
       if (seen.z > -camera.near) return false
       const screen = seen.applyMatrix4(camera.projectionMatrix)
-      return Math.abs(screen.x) <= 1 && screen.y >= -1 && screen.y <= 1 - 2 * topShare
+      const edge = ROOM_TO_BREATHE
+      return Math.abs(screen.x) <= edge && screen.y >= -edge && screen.y <= (1 - 2 * topShare) * edge
     })
   }
   if (!fits(limits.max)) return limits.max
