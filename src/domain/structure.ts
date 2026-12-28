@@ -311,3 +311,9 @@ export function findRoomOverlaps(house: House): Map<string, string[]> {
     }),
   )
 }
+
+/** Passo exato dos direcionais: leva o grupo ligado, sem encaixe nem ímã. */
+export function nudgeRoom(house: House, id: string, dx: number, dy: number): House {
+  const group = groupOf(house, id)
+  return { ...house, rooms: house.rooms.map((r) => (group.has(r.id) ? { ...r, x: r.x + dx, y: r.y + dy } : r)) }
+}

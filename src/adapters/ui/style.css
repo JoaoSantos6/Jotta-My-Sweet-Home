@@ -119,6 +119,17 @@ h2 { font-size: 18px; font-weight: 600; }
 /* Num cômodo de vários pedaços, o contorno pareceria uma parede na junção. */
 .structure .floor.selected.piece { stroke: none; }
 .structure .selected path { stroke: var(--accent); stroke-width: 5; }
+.dpad {
+  position: absolute; right: 10px; bottom: 10px; display: grid; gap: 4px;
+  grid-template: repeat(3, 44px) / repeat(3, 44px);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.dpad button { display: grid; place-items: center; padding: 0; }
+.dpad .to-cima { grid-area: 1 / 2; }
+.dpad .to-esquerda { grid-area: 2 / 1; }
+.dpad .step { grid-area: 2 / 2; font-size: 13px; }
+.dpad .to-direita { grid-area: 2 / 3; }
+.dpad .to-baixo { grid-area: 3 / 2; }
 .clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tools > :last-child { order: 2; }
 

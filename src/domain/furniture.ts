@@ -74,3 +74,8 @@ export function duplicateFurniture(house: House, id: string): House {
 export function removeFurniture(house: House, id: string): House {
   return { ...house, furniture: house.furniture.filter((f) => f.id !== id) }
 }
+
+/** Passo exato dos direcionais: sem encaixe. */
+export function nudgeFurniture(house: House, id: string, dx: number, dy: number): House {
+  return update(house, id, (f) => ({ ...f, x: f.x + dx, y: f.y + dy }))
+}

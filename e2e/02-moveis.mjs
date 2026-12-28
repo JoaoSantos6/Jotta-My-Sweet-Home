@@ -34,16 +34,15 @@ const scale = Number(await page.locator('.plan > g').getAttribute('data-scale'))
 const from = await position()
 await touch(page, [[[x, y], [x + 30, y + 40]]])
 const to = await position()
-const moved = await box('m21')
 // Em cm, com folga de meio encaixe.
 check(
   Math.abs(to[0] - from[0] - 30 / scale) <= 2.6 && Math.abs(to[1] - from[1] - 40 / scale) <= 2.6,
   'o primeiro arraste segue o dedo, sem saltar',
 )
 await button('Desfazer').click()
-check(Math.abs((await box('m21')).x - start.x) < 1, 'um toque em desfazer desfaz o arraste inteiro')
+check(String(await position()) === String(from), 'um toque em desfazer desfaz o arraste inteiro')
 await button('Refazer').click()
-check(Math.abs((await box('m21')).x - moved.x) < 1, 'refazer devolve')
+check(String(await position()) === String(to), 'refazer devolve')
 
 const transform = () => page.locator('[data-furniture=m21]').getAttribute('transform')
 await button('Girar 90 graus').click()

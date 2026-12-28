@@ -57,6 +57,7 @@ export function useViewport(ref: RefObject<SVGSVGElement | null>, bounds: Rect |
 
   return {
     camera,
+    size,
     transform: `translate(${size.width / 2 - camera.x * camera.scale} ${size.height / 2 - camera.y * camera.scale}) scale(${camera.scale})`,
     fit: () => fitTo(bounds, size.width, size.height),
     toHouse(clientX: number, clientY: number): Point {

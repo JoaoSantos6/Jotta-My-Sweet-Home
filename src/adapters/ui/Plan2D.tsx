@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { findConflicts } from '../../domain/conflicts'
-import { moveFurniture } from '../../domain/furniture'
+import { moveFurniture, nudgeFurniture } from '../../domain/furniture'
 import type { Point } from '../../domain/furniture'
 import { houseBounds } from '../../domain/house'
 import type { House } from '../../domain/house'
 import { dragOpening, replaceOpening } from '../../domain/openings'
-import { findRoomOverlaps, moveRoom } from '../../domain/structure'
+import { findRoomOverlaps, moveRoom, nudgeRoom } from '../../domain/structure'
+import { Dpad } from './Dpad'
+import type { Step } from './Dpad'
 import { FitButton } from './icons'
 import { FurnitureSymbol } from './FurnitureSymbol'
 import type { Mode, Selection } from './selection'
@@ -25,6 +27,10 @@ interface Props {
   placing: boolean
   /** Ponto tocado na casa e o alcance, em cm, que corresponde a 22 px da tela. */
   onPlace(point: Point, reach: number): void
+  step: Step
+  onStep(step: Step): void
+  /** Os direcionais somem com o Backup aberto. */
+  arrows: boolean
   /** Preenchido com uma função que diz qual ponto da casa está no centro da tela. */
   centerRef: RefObject<(() => Point) | null>
   /** Controles que ficam sobre a planta. */
@@ -43,6 +49,12 @@ interface Drag {
 /** Um toque trêmulo não é arraste. */
 const DRAG_THRESHOLD = 6
 const TAP_REACH = 22
+/** Canto ocupado pelos direcionais, com folga, em px. */
+const DPAD_AREA = 160
+
+/** Anda o que está selecionado um tanto exato. */
+const nudge = (house: House, { kind, id }: Selection, dx: number, dy: number) =>
+  kind === 'furniture' ? nudgeFurniture(house, id, dx, dy) : nudgeRoom(house, id, dx, dy)
 
 /** `drop`: ao soltar, a abertura só vai para onde cabe. */
 function move(house: House, { target, to }: Drag, drop = false): House {
@@ -53,7 +65,7 @@ function move(house: House, { target, to }: Drag, drop = false): House {
   return spot && (spot.valid || !drop) ? replaceOpening(house, spot.opening) : house
 }
 
-export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, placing, onPlace, centerRef, children }: Props) {
+export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, placing, onPlace, step, onStep, arrows, centerRef, children }: Props) {
   const svg = useRef<SVGSVGElement>(null)
   const bounds = useMemo(() => houseBounds(house), [house])
   const view = useViewport(svg, bounds)
@@ -69,8 +81,47 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, 
     onPreview(opening ? { house: move(house, next), selection: next.target } : null)
   }
 
+  // O item que os direcionais movem: o selecionado, se for do modo em uso.
+  const nudged =
+    arrows && !placing && selection &&
+    ((mode === 'furniture' && selection.kind === 'furniture' && house.furniture.find((f) => f.id === selection.id)) ||
+      (mode === 'structure' && selection.kind === 'room' && house.rooms.find((r) => r.id === selection.id)))
+  // Quanto já andou na segurada atual.
+  const pending = useRef({ dx: 0, dy: 0 })
+  const [held, setHeld] = useState<House | null>(null)
+  function press(dx: number, dy: number) {
+    if (!selection) return
+    pending.current = { dx: pending.current.dx + dx * step, dy: pending.current.dy + dy * step }
+    const next = nudge(house, selection, pending.current.dx, pending.current.dy)
+    setHeld(next)
+    onPreview({ house: next, selection })
+  }
+  function release() {
+    const { dx, dy } = pending.current
+    pending.current = { dx: 0, dy: 0 }
+    if (selection && (dx !== 0 || dy !== 0)) onChange((h) => nudge(h, selection, dx, dy))
+    setHeld(null)
+    onPreview(null)
+  }
+
+  // Item selecionado embaixo dos direcionais: desloca a vista até o centro dele aparecer.
+  const { width, height } = view.size
+  const key = nudged ? nudged.id : ''
+  const reveal = useRef(() => {})
+  useEffect(() => {
+    reveal.current = () => {
+      if (!nudged) return
+      // O móvel é guardado pelo centro; o cômodo, pelo canto.
+      const center = 'type' in nudged ? nudged : { x: nudged.x + nudged.width / 2, y: nudged.y + nudged.depth / 2 }
+      const x = width / 2 + (center.x - view.camera.x) * view.camera.scale
+      const y = height / 2 + (center.y - view.camera.y) * view.camera.scale
+      if (x > width - DPAD_AREA && y > height - DPAD_AREA) view.pan(width - DPAD_AREA - 8 - x, 0)
+    }
+  })
+  useEffect(() => reveal.current(), [key, width, height])
+
   // Durante o arraste mostra a casa "como ficaria"; só vira mudança ao soltar.
-  const shown = useMemo(() => (drag ? move(house, drag) : house), [house, drag])
+  const shown = useMemo(() => (drag ? move(house, drag) : (held ?? house)), [house, drag, held])
   const conflicts = useMemo(() => findConflicts(shown), [shown])
   const overlaps = useMemo(() => findRoomOverlaps(shown), [shown])
   // Tapetes ficam por baixo dos outros móveis.
@@ -228,6 +279,7 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, 
         <FitButton onClick={view.fit} />
         {children}
       </div>
+      {nudged && <Dpad key={key} step={step} onStep={onStep} onPress={press} onRelease={release} />}
     </div>
   )
 }
