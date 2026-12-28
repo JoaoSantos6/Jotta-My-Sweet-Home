@@ -116,6 +116,8 @@ export class HouseScene {
     this.controls.maxPolarAngle = Math.PI / 2 - 0.05
     this.controls.minDistance = 1
     this.controls.maxDistance = 200
+    // A pinça e a roda aproximam o que está sob os dedos, não o centro da casa.
+    this.controls.zoomToCursor = true
     this.controls.addEventListener('change', this.render)
     // Um dedo no desenho interrompe o movimento onde ele estiver.
     this.controls.addEventListener('start', this.stop)
@@ -274,9 +276,12 @@ export class HouseScene {
 
   /** Onde o que está escolhido aparece na tela, em px do desenho (usado pelos roteiros de teste). */
   private report(): void {
+    this.camera.updateMatrixWorld()
+    const view = this.camera.projectionMatrix.clone().multiply(this.camera.matrixWorldInverse)
+    this.canvas.dataset.view = view.elements.map((n) => n.toFixed(6)).join()
+    this.canvas.dataset.eye = this.camera.position.toArray().map((n) => n.toFixed(3)).join()
     const box = this.focused ?? this.home
     if (!box) return
-    this.camera.updateMatrixWorld()
     const { clientWidth: width, clientHeight: height } = this.canvas
     const px = (point: Vector3) => {
       const p = point.project(this.camera)
