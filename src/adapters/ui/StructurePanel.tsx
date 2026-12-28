@@ -74,7 +74,7 @@ export function StructurePanel({ house, apply, onSelect, onPlace }: Shared & Ask
       <p className="row hint">
         {house.rooms.length === 0
           ? 'A casa está vazia. Crie o primeiro cômodo e ajuste as medidas.'
-          : 'Toque num cômodo, porta ou janela para mudar. Arraste um cômodo para mover.'}
+          : 'Toque para selecionar. Depois, arraste para mover.'}
       </p>
       <div className="row even">
         <button className="primary" onClick={createRoom}>Novo cômodo</button>

@@ -27,6 +27,8 @@ check((await page.locator('[data-furniture=m22].conflict').count()) === 1, 'conf
 await button('Remover').click()
 check((await count()) === before, 'remover apaga o móvel')
 
+await page.locator('[data-furniture=m21]').tap()
+await page.waitForTimeout(200)
 const start = await box('m21')
 const [x, y] = middle(start)
 const position = async () => (await page.locator('[data-furniture=m21]').getAttribute('transform')).match(/-?[\d.]+/g).map(Number)

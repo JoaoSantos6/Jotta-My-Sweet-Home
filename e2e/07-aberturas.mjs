@@ -21,6 +21,8 @@ await button('Planta').click()
 await page.waitForTimeout(200)
 const door = () => page.locator('[data-opening=o1] .hit')
 
+await door().tap()
+await page.waitForTimeout(200)
 await touch(page, [[await center(door()), await screen(500, 700)]])
 check((await opening('o1')).roomId === 'r5' && (await opening('o1')).side === 'bottom', 'porta passa para a parede de outro cômodo')
 await button('Desfazer').click()
@@ -36,6 +38,8 @@ await button('Planta').click()
 await page.waitForTimeout(200)
 
 // Solta em cima da janela da Sala: volta para onde estava
+await door().tap()
+await page.waitForTimeout(200)
 await touch(page, [[await center(door()), await screen(0, 150)]])
 const placed = await opening('o1')
 await touch(page, [[await center(door()), await screen(200, 0)]])
@@ -55,7 +59,11 @@ check(live === '255', `painel mostra a distância durante o arraste (${live})`)
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 check((await opening('o1')).offset === 260, 'solta onde o painel mostrava')
 
-// Fora da área de toque da abertura, o arraste move o cômodo
+// Fora da área de toque da abertura, o arraste move o cômodo selecionado
+await button('Concluir').click()
+await button('Concluir').click()
+await button('Sala').click()
+await page.waitForTimeout(200)
 const before = (await saved()).rooms[0]
 await touch(page, [[await screen(210, 200), await screen(210, 260)]])
 check((await saved()).rooms[0].y === before.y + 60, 'longe da porta, o arraste move o cômodo')

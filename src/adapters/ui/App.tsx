@@ -74,10 +74,8 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
   function panel() {
     if (placing) return <PlacingPanel {...placing} onCancel={() => setPlacing(null)} />
     // Durante o arraste de uma abertura ou a segurada de uma seta, o painel mostra como vai ficar.
-    // Só quem já está no painel: trocar de painel no meio do gesto mudaria o tamanho da planta sob o dedo.
-    const live = preview && preview.selection.id === selection?.id ? preview : null
-    const shown = live?.house ?? house
-    const chosen = selection
+    const shown = preview?.house ?? house
+    const chosen = preview?.selection ?? selection
     const shared = { house: shown, apply, onSelect: setSelection }
     // Se o item deixar de existir (remover, desfazer), volta ao painel do modo.
     if (mode === 'furniture') {

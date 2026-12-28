@@ -22,6 +22,10 @@ check((await attr('r6', 'width')) === 260 && (await attr('r6', 'height')) === 19
 await button('Enquadrar').click()
 check((await labels()).includes('Varanda'), 'renomeia')
 
+await button('Concluir').click()
+await button('Varanda').click()
+await button('Enquadrar').click()
+await page.waitForTimeout(200)
 const scale = Number(await page.locator('.plan > g').getAttribute('data-scale'))
 const box = await page.locator('[data-room=r6]').boundingBox()
 const [x, y] = [box.x + box.width / 2, box.y + box.height * 0.8]

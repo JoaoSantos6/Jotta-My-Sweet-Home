@@ -39,8 +39,6 @@ interface Props {
 
 interface Drag {
   readonly target: Selection
-  /** O que um toque sem arraste seleciona, quando não é o próprio alvo. */
-  readonly tap?: Selection
   /** Do dedo até a posição do item, em cm. */
   readonly grab: Point
   readonly to: Point | null
@@ -70,7 +68,7 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, 
   const bounds = useMemo(() => houseBounds(house), [house])
   const view = useViewport(svg, bounds)
   const pointers = useRef(new Map<number, Point>())
-  const pressed = useRef<{ at: Point; moved: boolean } | null>(null)
+  const pressed = useRef<{ at: Point; moved: boolean; tap: Selection | null } | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   // Fonte da verdade do gesto: em aparelho lento, `drag` pode estar um desenho atrasado.
   const gesture = useRef<Drag | null>(null)
@@ -153,28 +151,27 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, 
     view.fit()
   })
 
-  function targetOf(e: React.PointerEvent): Drag | null {
-    const { furniture: furnitureId, room: roomId, opening: openingId, link } =
-      (e.target as Element).closest<SVGElement>('[data-furniture],[data-room],[data-opening],[data-link]')?.dataset ?? {}
-    const p = view.toHouse(e.clientX, e.clientY)
-    const grabbing = (kind: Selection['kind'], item: Point & { id: string }): Drag => ({
-      target: { kind, id: item.id },
-      grab: { x: item.x - p.x, y: item.y - p.y },
-      to: null,
+  /** O que está sob o dedo, de cima para baixo, que o modo em uso deixa selecionar. */
+  function under(clientX: number, clientY: number, grabbing: boolean): Selection[] {
+    return document.elementsFromPoint(clientX, clientY).flatMap((element): Selection[] => {
+      // A folga de 44 px do móvel selecionado serve para arrastar, não para escolher.
+      if (!svg.current!.contains(element) || (!grabbing && element.classList.contains('grab'))) return []
+      const data = element.closest<SVGElement>('[data-furniture],[data-room],[data-opening],[data-link]')?.dataset ?? {}
+      if (mode === 'furniture') return data.furniture ? [{ kind: 'furniture', id: data.furniture }] : []
+      if (data.opening) return [{ kind: 'opening', id: data.opening }]
+      if (data.link) return [{ kind: 'link', id: data.link }]
+      return data.room ? [{ kind: 'room', id: data.room }] : []
     })
-    if (mode === 'furniture') {
-      const item = house.furniture.find((f) => f.id === furnitureId)
-      return item ? grabbing('furniture', item) : null
-    }
-    if (openingId) return grabbing('opening', { id: openingId, ...p })
-    if (link) {
-      // Tocar na linha a seleciona; arrastar a partir dela move o cômodo que está sob o dedo.
-      const pair = house.rooms.filter((r) => link.split('|').includes(r.id))
-      const under = pair.find((r) => p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.depth) ?? pair[0]
-      return under ? { ...grabbing('room', under), tap: { kind: 'link', id: link } } : null
-    }
-    const room = house.rooms.find((r) => r.id === roomId)
-    return room ? grabbing('room', room) : null
+  }
+
+  /** Só o que já está selecionado pode ser arrastado, mesmo com outra coisa por cima. */
+  function dragOf(e: React.PointerEvent): Drag | null {
+    if (!selection || selection.kind === 'link') return null
+    if (!under(e.clientX, e.clientY, true).some((s) => s.kind === selection.kind && s.id === selection.id)) return null
+    const p = view.toHouse(e.clientX, e.clientY)
+    const items: readonly (Point & { id: string })[] = selection.kind === 'furniture' ? house.furniture : house.rooms
+    const item = selection.kind === 'opening' ? { id: selection.id, ...p } : items.find((i) => i.id === selection.id)
+    return item ? { target: selection, grab: { x: item.x - p.x, y: item.y - p.y }, to: null } : null
   }
 
   function onPointerDown(e: React.PointerEvent) {
@@ -190,9 +187,9 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, 
       updateDrag(null)
       return
     }
-    pressed.current = { at, moved: false }
+    pressed.current = { at, moved: false, tap: under(e.clientX, e.clientY, false)[0] ?? null }
     // Colocando uma abertura, o dedo só toca ou move a vista.
-    updateDrag(placing ? null : targetOf(e))
+    updateDrag(placing ? null : dragOf(e))
   }
 
   function onPointerMove(e: React.PointerEvent) {
@@ -222,13 +219,13 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, 
   function onPointerUp(e: React.PointerEvent) {
     if (!pointers.current.delete(e.pointerId)) return
     const drag = gesture.current
-    if (drag) {
-      // Só seleciona ao soltar: trocar o painel redimensiona a planta e faria o móvel saltar no meio do gesto.
-      if (drag.to) onChange((h) => move(h, drag, true))
-      onSelect(drag.to ? drag.target : (drag.tap ?? drag.target))
+    if (drag?.to) {
+      onChange((h) => move(h, drag, true))
+      onSelect(drag.target)
     } else if (pressed.current && !pressed.current.moved) {
+      // Só seleciona ao soltar: trocar o painel redimensiona a planta.
       if (placing) onPlace(view.toHouse(e.clientX, e.clientY), TAP_REACH / view.camera.scale)
-      else onSelect(null)
+      else onSelect(pressed.current.tap)
     }
     pressed.current = null
     updateDrag(null)
@@ -240,7 +237,7 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, 
     updateDrag(null)
   }
 
-  const active = (drag && !drag.to ? drag.tap : undefined) ?? drag?.target ?? selection
+  const active = selection
 
   return (
     <div className="stage">
@@ -270,6 +267,16 @@ export function Plan2D({ house, mode, selection, onSelect, onChange, onPreview, 
               transform={`translate(${f.x} ${f.y}) rotate(${f.rotation})`}
             >
               <FurnitureSymbol {...f} />
+              {/* Móvel selecionado pequeno na tela ganha 44 px para ser arrastado. */}
+              {active?.id === f.id && (
+                <rect
+                  className="hit grab"
+                  x={-Math.max(f.width, 44 / view.camera.scale) / 2}
+                  y={-Math.max(f.depth, 44 / view.camera.scale) / 2}
+                  width={Math.max(f.width, 44 / view.camera.scale)}
+                  height={Math.max(f.depth, 44 / view.camera.scale)}
+                />
+              )}
             </g>
           ))}
           <RoomLabels house={shown} scale={view.camera.scale} />

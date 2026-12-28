@@ -53,9 +53,11 @@ for (const scheme of ['light', 'dark']) {
   await button('Desfazer').click()
   check((await links())[0].kind === 'open', 'um toque desfaz o juntar')
 
-  // Arrastar a partir da linha move o cômodo
+  // Com o cômodo selecionado, arrastar a partir da linha o move (SPEC-004)
   await button('Concluir').click()
+  await button('Sala').click()
   await button('Enquadrar').click()
+  await page.waitForTimeout(200)
   const before = await page.locator('[data-room=r1]').getAttribute('x')
   await touch(page, [[await screen(421, 190), await screen(421, -110)]])
   check((await page.locator('[data-room=r1]').getAttribute('x')) === before && (await page.locator('[data-room=r2]').getAttribute('y')) !== '0', 'arrastar da linha move o cômodo')
