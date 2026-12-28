@@ -3,7 +3,7 @@ id: SPEC-005
 titulo: "Ver cada cômodo de perto no 3D"
 prd: n/a                    # nível médio não gera PRD
 adr: [ADR-001, ADR-002]
-status: em-revisao
+status: aprovada
 data: 2026-12-28
 dificuldade: medio
 refatoracao: false
@@ -123,10 +123,10 @@ Segue a ADR-001: a regra de quais paredes tampam um cômodo fica no domínio, em
 ### Aprovação do usuário
 | Item | Decisão |
 |------|---------|
-| Decisões 3 a 5 | _(pendente)_ |
-| TASK-005.04, opcional | _(pendente)_ |
-| Documentos revisados | _(pendente)_ |
-| Modelo que executa as TASKs | _(pendente)_ |
+| Decisões 3 a 5 | confirmadas em 2026-12-28 |
+| TASK-005.04, opcional | mantida |
+| Documentos revisados | aprovados em 2026-12-28 |
+| Modelo que executa as TASKs | Claude Sonnet 5.6; QA no Sonnet |
 
 ## [E] Execution — Plano de Execução
 
