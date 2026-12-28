@@ -59,10 +59,15 @@ const box = await stage()
 // Gira antes, para conferir que a direção é mantida
 await touch(page, [[await at(120, 300), await at(220, 300)]])
 const turned = +(await data('angle'))
-const before = Date.now()
-await choose('Cozinha')
-const took = Date.now() - before
-check(took >= 300 && took < 900 && +(await data('frames')) > 3, `vai até lá em cerca de 0,4 s (${took} ms)`)
+// Medido dentro da página, do toque até a câmera parar
+const took = await page.evaluate(() => new Promise((done) => {
+  const canvas = document.querySelector('canvas')
+  const began = performance.now()
+  const watch = () => (canvas.dataset.moving === '' && canvas.dataset.frames ? done(Math.round(performance.now() - began)) : requestAnimationFrame(watch))
+  ;[...document.querySelectorAll('button')].find((b) => b.textContent === 'Cozinha').click()
+  requestAnimationFrame(watch)
+}))
+check(took >= 300 && took <= 600 && +(await data('frames')) > 3, `vai até lá em cerca de 0,4 s (${took} ms)`)
 check(Math.abs((await data('angle')) - turned) <= 0.01 && Math.abs((await data('polar')) - start.polar) <= 0.01, 'mantém a direção e volta à inclinação inicial')
 check((await data('target')) === '9.25,1.75', `gira em volta da cozinha (${await data('target')})`)
 const near = +(await data('distance'))
@@ -72,9 +77,12 @@ for (let turn = 0; turn < 4; turn++) {
   const [x, y] = await list('center')
   check(x >= 0 && x <= box.width && y >= 0 && y <= box.height, `giro ${turn + 1}: a cozinha continua na tela`)
 }
-await touch(page, [[await at(170, 300), await at(90, 300)], [await at(220, 300), await at(300, 300)]])
 await button('Enquadrar').click()
-check((await data('target')) === '9.25,1.75' && Math.abs((await data('distance')) - near) < near * 0.3 && (await s.inFreeArea()), 'Enquadrar volta a centralizar o escolhido')
+const framed = +(await data('distance'))
+await touch(page, [[await at(170, 300), await at(90, 300)], [await at(220, 300), await at(300, 300)]])
+check(Math.abs((await data('distance')) - framed) > framed * 0.1, 'a pinça saiu do enquadramento')
+await button('Enquadrar').click()
+check((await data('target')) === '9.25,1.75' && Math.abs((await data('distance')) - framed) < framed * 0.01 && (await s.inFreeArea()), 'Enquadrar volta a centralizar o escolhido')
 
 // Gestos no desenho não trocam de cômodo
 const p = await at(195, 250)
