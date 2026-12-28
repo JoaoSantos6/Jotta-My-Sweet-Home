@@ -1,12 +1,15 @@
-# Task Board — SPEC-004
+# Task Board — SPEC-005
 
 ## 🔄 Tarefa Atual
-- Nenhuma: SPEC-004 concluída, aguarda o teste do usuário
+- Nenhuma: SPEC-005 aguarda a revisão do usuário e a escolha do modelo
 
 ## ⏭️ Próxima Tarefa
-- Nenhuma planejada
+- TASK-005.01 — Ir até um cômodo pela barra
 
 ## 📋 Backlog
+- TASK-005.02 — Ver dentro do cômodo escolhido
+- TASK-005.03 — Aproximar onde estão os dedos
+- TASK-005.04 — Enquadrar a casa sem cortes (opcional)
 - TASK-001.05 — Backup e publicacao (código pronto; falta ligar o GitHub Pages)
 
 ## ✅ Concluídas
