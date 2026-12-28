@@ -3,7 +3,7 @@ id: SPEC-004
 titulo: "Portas, vista e paredes que se separam"
 prd: n/a                    # nível médio não gera PRD
 adr: [ADR-001, ADR-002]
-status: rascunho
+status: aprovada
 data: 2026-12-28
 dificuldade: medio
 refatoracao: false
@@ -129,9 +129,9 @@ Segue a ADR-001: regras no domínio, gesto e desenho na interface. Nenhuma bibli
 ### Aprovação do usuário
 | Item | Decisão |
 |------|---------|
-| Decisões 1 a 4 | pendente |
-| Documentos revisados | pendente |
-| Modelo que executa as TASKs | pendente |
+| Decisões 1 a 4 | confirmadas em 2026-12-28 |
+| Documentos revisados | aprovados em 2026-12-28 |
+| Modelo que executa as TASKs | Claude Sonnet 5.6; QA no Sonnet |
 
 ## [E] Execution — Plano de Execução
 
