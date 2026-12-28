@@ -1,7 +1,9 @@
-import { axisSize, clamp, houseBounds, nextId, snap } from './house'
-import type { House, Link, Opening, Rect, Room, Side } from './house'
+import { axisSize, clamp, houseBounds, nextId, overlapping as overlaps, snap } from './house'
+import type { House, Link, Opening, Room, Side } from './house'
 import type { Point } from './furniture'
 import { contact, groupOf, joins, largestPiece, namerOf, openSegments, piecesOf, roomName } from './links'
+import { gapsAfterResize, stretchToward } from './gaps'
+import type { Gap } from './gaps'
 import { resizeAxis } from './resize'
 import type { Axis } from './resize'
 import { fits, freeStretches, innerSpan, placeableStretches, OPENING_MIN, replaceOpening, walledStretches, wallSpan } from './openings'
@@ -253,6 +255,42 @@ export function resizeRoom(house: House, id: string, size: Partial<Pick<Room, 'w
   return settle({ ...resized, openings }, house)
 }
 
+/** As paredes que a medida digitada em `typed` separou. */
+export const resizeGaps = (before: House, after: House, typed: string): Gap[] =>
+  gapsAfterResize(before, after, typed, axisSize(ROOM_MAX))
+
+/**
+ * Estica `id` até encostar de novo em `toward`; a ligação que havia volta, com o nome do conjunto.
+ * As aberturas seguem as regras da borda que anda.
+ */
+export function stretchRoom(before: House, after: House, id: string, toward: string): House {
+  const room = after.rooms.find((r) => r.id === id)
+  const plan = stretchToward(before, after, id, toward, axisSize(ROOM_MAX))
+  if (!room || !plan) return after
+  const sides: readonly Side[] = plan.axis === 'x' ? ['top', 'bottom'] : ['left', 'right']
+  // Quem estava no vão interno continua nele.
+  const wasInner = (o: Opening) => {
+    const span = innerSpan(room, o.side)
+    return o.offset >= span.from && o.offset + o.width <= span.to
+  }
+  const moved: House = {
+    ...after,
+    rooms: after.rooms.map((r) => (r.id === id ? plan.room : r)),
+    openings: after.openings.map((o) =>
+      !plan.first && o.roomId === id && sides.includes(o.side) ? { ...o, offset: o.offset + plan.amount } : o,
+    ),
+  }
+  const openings = moved.openings.map((o, i) => (o.roomId === id ? fitOpening(moved, o, wasInner(after.openings[i]!)) : o))
+  const link = before.links?.find((l) => joins(l, id, toward))
+  if (!link) return settle({ ...moved, openings }, after)
+  const links = [...(moved.links ?? []).filter((l) => !joins(l, id, toward)), link]
+  const linked = settle({ ...moved, openings, links }, after)
+  if (link.kind !== 'merged') return linked
+  const lead = namerOf(before, id)!.id
+  const ids = piecesOf(linked, id)
+  return ids.has(lead) ? setLead(linked, ids, lead) : linked
+}
+
 /** Remove o cômodo inteiro, com suas portas, janelas e ligações. Os móveis ficam. */
 export function removeRoom(house: House, id: string): House {
   const ids = piecesOf(house, id)
@@ -298,9 +336,6 @@ export function updateOpening(house: House, id: string, change: OpeningChange): 
 export function removeOpening(house: House, id: string): House {
   return { ...house, openings: house.openings.filter((opening) => opening.id !== id) }
 }
-
-const overlaps = (a: Rect, b: Rect) =>
-  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.depth && b.y < a.y + a.depth
 
 /** Nomes dos cômodos que cada pedaço sobrepõe, por id. */
 export function findRoomOverlaps(house: House): Map<string, string[]> {

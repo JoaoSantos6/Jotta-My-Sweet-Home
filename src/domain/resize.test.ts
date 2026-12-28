@@ -2,9 +2,9 @@ import { expect, test } from 'vitest'
 import { MemoryRepository } from '../adapters/storage/memory-repository'
 import { HouseEditor } from '../application/house-editor'
 import type { House, Room } from './house'
-import { lostWalls, openSegments } from './links'
+import { openSegments } from './links'
 import { sampleHouse } from './sample-house'
-import { findRoomOverlaps, linkRooms, resizeRoom } from './structure'
+import { findRoomOverlaps, linkRooms, resizeGaps, resizeRoom } from './structure'
 
 const room = (id: string, x: number, y: number, width = 200, depth = 200): Room => ({ id, name: id, x, y, width, depth })
 const house = (rooms: Room[], ...links: [string, string][]): House => ({
@@ -44,7 +44,7 @@ test('desempate 1: vence a borda que perde menos ligações', () => {
   const h = house([room('a', 0, 0), room('t', 150, -100, 100, 100)], ['a', 't'])
   const narrow = resizeRoom(h, 'a', { width: 100 })
   expect(at(narrow, 'a').x).toBe(100)
-  expect(lostWalls(h, narrow)).toEqual([])
+  expect(resizeGaps(h, narrow, 'a')).toEqual([])
 })
 
 test('desempate 2: depois, a que cria menos sobreposições, mesmo levando mais gente', () => {
@@ -66,7 +66,7 @@ test('quando não há como manter a ligação, a medida vale e se sabe que pared
   const h = house([room('a', 0, 0), room('t', 0, -100, 60, 100), room('u', 140, -100, 60, 100)], ['a', 't'], ['a', 'u'])
   const narrow = resizeRoom(h, 'a', { width: 70 })
   expect(at(narrow, 'a').width).toBe(70)
-  expect(lostWalls(h, narrow)).toEqual([['a', 'u']])
+  expect(resizeGaps(h, narrow, 'a').map((g) => [g.a, g.b])).toEqual([['a', 'u']])
 })
 
 test('para a esquerda, as aberturas perpendiculares ficam no mesmo ponto e tudo é um passo do desfazer', async () => {

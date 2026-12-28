@@ -64,3 +64,8 @@ export const DoorIcon = ({ vertical, dir, hingeEnd }: { vertical: boolean; dir: 
     </g>
   </svg>
 )
+export const StretchIcon = () => (
+  <Drawing>
+    <path d="M3 5h7v14H3zM21 5v14M10 12h9M16 9l3 3-3 3" />
+  </Drawing>
+)

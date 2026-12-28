@@ -29,11 +29,13 @@ await page.waitForTimeout(200)
 const scale = Number(await page.locator('.plan > g').getAttribute('data-scale'))
 const box = await page.locator('[data-room=r6]').boundingBox()
 const [x, y] = [box.x + box.width / 2, box.y + box.height * 0.8]
+// SPEC-004: ao encurtar, andou a borda de cima, para a Varanda não se soltar do Banheiro.
+const start = await attr('r6', 'y')
 await touch(page, [[[x, y], [x, y + 120]]])
 const top = await attr('r6', 'y')
-check(Math.abs(top - 120 / scale) <= 10.5 && (await attr('r6', 'x')) === 700, `arrastar move o cômodo com encaixe (y = ${top})`)
+check(start === 120 && Math.abs(top - start - 120 / scale) <= 10.5 && (await attr('r6', 'x')) === 700, `arrastar move o cômodo com encaixe (y = ${top})`)
 await button('Desfazer').click()
-check((await attr('r6', 'y')) === 0, 'desfazer volta o cômodo')
+check((await attr('r6', 'y')) === start, 'desfazer volta o cômodo')
 
 /** Depois de "+ Porta" ou "+ Janela": toca no meio da parede de cima do cômodo. */
 const tapTopWall = async (id) => {

@@ -27,3 +27,4 @@
 - [x] TASK-003.04 — Botoes direcionais na planta (aprovada pelo QA em 2026-12-28)
 - [x] TASK-004.01 — Escolher para onde a porta abre (aprovada pelo QA em 2026-12-28)
 - [x] TASK-004.02 — Porta de correr (aprovada pelo QA em 2026-12-28)
+- [x] TASK-004.03 — Mover a vista sem levar comodos (aprovada pelo QA em 2026-12-28)

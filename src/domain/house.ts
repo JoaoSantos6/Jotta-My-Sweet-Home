@@ -102,3 +102,7 @@ export function houseBounds(house: House): Rect | null {
 export function formatMeters(cm: number): string {
   return `${(cm / 100).toFixed(2).replace('.', ',')} m`
 }
+
+/** Áreas uma por cima da outra; encostar não conta. */
+export const overlapping = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.depth && b.y < a.y + a.depth

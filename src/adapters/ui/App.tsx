@@ -12,6 +12,7 @@ import { placeOpening } from '../../domain/openings'
 import type { Placeable } from '../../domain/openings'
 import { joins } from '../../domain/links'
 import { findRoomOverlaps } from '../../domain/structure'
+import type { Resized } from './selection'
 import { BackupPanel } from './BackupPanel'
 import { CatalogPanel } from './CatalogPanel'
 import type { Step } from './Dpad'
@@ -37,6 +38,8 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
   const [placing, setPlacing] = useState<{ kind: Placeable; error?: string } | null>(null)
   // O passo dos direcionais vale até fechar o app.
   const [step, setStep] = useState<Step>(1)
+  // A última medida digitada, para o painel avisar e oferecer o que esticar.
+  const [resized, setResized] = useState<Resized | null>(null)
   const center = useRef<(() => Point) | null>(null)
   const conflicts = useMemo(() => findConflicts(house), [house])
   const apply = (change: Parameters<HouseEditor['apply']>[0]) => editor.apply(change)
@@ -86,7 +89,7 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
     const opening = chosen?.kind === 'opening' && shown.openings.find((o) => o.id === chosen.id)
     if (opening) return <OpeningPanel {...shared} opening={opening} />
     const room = selection?.kind === 'room' && shown.rooms.find((r) => r.id === selection.id)
-    if (room) return <RoomPanel {...shared} onPlace={askPlace} room={room} warnings={findRoomOverlaps(shown).get(room.id) ?? []} />
+    if (room) return <RoomPanel {...shared} onPlace={askPlace} room={room} warnings={findRoomOverlaps(shown).get(room.id) ?? []} resized={resized} onResized={setResized} />
     if (selection?.kind === 'link') {
       const [a, b] = selection.id.split('|') as [string, string]
       const open = house.links?.some((link) => link.kind === 'open' && joins(link, a, b))

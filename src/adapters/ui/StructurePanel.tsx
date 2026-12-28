@@ -1,16 +1,17 @@
 import { Fragment, useState } from 'react'
 import type { ReactNode } from 'react'
-import { joins, lostWalls, namerOf, neighbors, piecesOf, roomName } from '../../domain/links'
+import type { Gap } from '../../domain/gaps'
+import { joins, namerOf, neighbors, piecesOf, roomName } from '../../domain/links'
 import { flipHinge, flipSwing, innerRect, innerSpan, setSliding } from '../../domain/openings'
 import type { Placeable } from '../../domain/openings'
 import { formatMeters, houseBounds } from '../../domain/house'
 import type { House, Opening, Room, Side } from '../../domain/house'
 import {
-  addRoom, divideRooms, emptyHouse, linkRooms, splitRoom, removeOpening, removeRoom, renameRoom, resizeRoom, updateOpening,
+  addRoom, divideRooms, emptyHouse, linkRooms, splitRoom, removeOpening, removeRoom, renameRoom, resizeRoom, resizeGaps, stretchRoom, updateOpening,
 } from '../../domain/structure'
 import { NumberField, TextField } from './fields'
-import { DivideIcon, DoorIcon, JoinIcon, OpenIcon, SplitIcon } from './icons'
-import type { Selection } from './selection'
+import { DivideIcon, DoorIcon, JoinIcon, OpenIcon, SplitIcon, StretchIcon } from './icons'
+import type { Resized, Selection } from './selection'
 
 interface Shared {
   house: House
@@ -94,7 +95,19 @@ export function StructurePanel({ house, apply, onSelect, onPlace }: Shared & Ask
   )
 }
 
-export function RoomPanel({ room, warnings, house, apply, onSelect, onPlace }: Shared & AskPlace & { room: Room; warnings: readonly string[] }) {
+const phrase = ({ names: [a, b], reason }: Gap) =>
+  reason === 'apart'
+    ? `${a} e ${b} deixaram de se encostar.`
+    : `A parede entre ${a} e ${b} voltou: ${reason === 'short' ? 'o encontro ficou menor que 40 cm' : 'os dois deixaram de se encostar'}.`
+
+type RoomPanelProps = Shared & AskPlace & {
+  room: Room
+  warnings: readonly string[]
+  resized: Resized | null
+  onResized(resized: Resized): void
+}
+
+export function RoomPanel({ room, warnings, house, apply, onSelect, onPlace, resized, onResized }: RoomPanelProps) {
   const { id } = room
   const openings = house.openings.filter((o) => o.roomId === id)
   const inner = innerRect(room)
@@ -103,13 +116,20 @@ export function RoomPanel({ room, warnings, house, apply, onSelect, onPlace }: S
   // Num cômodo de vários pedaços, a extensão do conjunto.
   const bounds = pieces.size > 1 ? houseBounds({ ...house, rooms: house.rooms.filter((r) => pieces.has(r.id)) }) : null
   const total = bounds && innerRect(bounds)
-  // Vale só para a casa que a mudança produziu: desfazer ou outra mudança apaga o aviso.
-  const [returned, setReturned] = useState<{ house: House; id: string; walls: [string, string][] } | null>(null)
-  const walls = returned?.house === house && returned.id === id ? returned.walls : []
+  // Vale só para a casa que a medida produziu: desfazer ou outra mudança apaga o aviso.
+  const current = resized?.house === house && resized.id === id ? resized : null
+  const gaps = current ? resizeGaps(current.before, house, id) : []
+  const apart = gaps.filter((gap) => gap.reason !== 'short')
 
   function resize(size: { width?: number; depth?: number }) {
     const after = apply((h) => resizeRoom(h, id, size))
-    setReturned({ house: after, id, walls: lostWalls(house, after) })
+    onResized({ before: house, house: after, id })
+  }
+
+  function stretch(piece: string, toward: string) {
+    if (!current) return
+    const after = apply((h) => stretchRoom(current.before, h, piece, toward))
+    onResized({ ...current, house: after })
   }
 
   return (
@@ -124,11 +144,19 @@ export function RoomPanel({ room, warnings, house, apply, onSelect, onPlace }: S
         <button onClick={() => { apply((h) => removeRoom(h, id)); onSelect(null) }}>Remover</button>
       </div>
       <LinkButtons room={room} house={house} apply={apply} />
-      <p className="row hint status" role="status">
-        {walls.length > 0 ? (
-          <span className="warning returned">
-            {walls.map(([a, b]) => `A parede entre ${a} e ${b} voltou: os dois deixaram de se encostar.`).join(' ')}
-          </span>
+      <div className="row hint status" role="status">
+        {gaps.length > 0 ? (
+          <div className="returned">
+            {gaps.map(({ a, b, stretch: how }) => how && (
+              <Action key={`${a}|${b}`} icon={<StretchIcon />} onClick={() => stretch(how.id, how.toward)}>
+                Esticar {how.names[0]} até {how.names[1]}
+              </Action>
+            ))}
+            {gaps.map((gap) => <span key={`${gap.a}|${gap.b}`} className="warning">{phrase(gap)}</span>)}
+            {apart.length > 0 && apart.every((gap) => !gap.stretch) && (
+              <span className="warning">Não há como encostar sem mexer em outro cômodo. Desfazer volta à medida anterior.</span>
+            )}
+          </div>
         ) : (
           <>
             {total && <span>Vão total: {formatMeters(total.width)} × {formatMeters(total.depth)}</span>}
@@ -139,7 +167,7 @@ export function RoomPanel({ room, warnings, house, apply, onSelect, onPlace }: S
             )}
           </>
         )}
-      </p>
+      </div>
       <div className="row scroll">
         <OpeningButtons onPlace={onPlace} />
         {openings.map((o) => (

@@ -4,6 +4,15 @@ import type { Wall } from './walls'
 /** Encontro mínimo para dois cômodos poderem ficar sem parede entre si, em cm. */
 export const LINK_MIN = 40
 
+/** Trecho maior que zero que os dois dividem (canto não conta): `axis` é o eixo que cruza a parede. */
+export function sharedWall(a: Rect, b: Rect): { axis: 'x' | 'y'; length: number } | null {
+  const across = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)
+  const along = Math.min(a.y + a.depth, b.y + b.depth) - Math.max(a.y, b.y)
+  if (across === 0 && along > 0) return { axis: 'x', length: along }
+  if (along === 0 && across > 0) return { axis: 'y', length: across }
+  return null
+}
+
 /** Trecho de borda que os dois retângulos dividem, ou null se não se encostam o bastante. */
 export function contact(a: Rect, b: Rect): Wall | null {
   const vertical = a.x + a.width === b.x ? b.x : b.x + b.width === a.x ? a.x : null
@@ -69,17 +78,3 @@ export const roomName = (house: House, id: string) => namerOf(house, id)?.name ?
 
 export const neighbors = (house: House, room: Room) =>
   house.rooms.filter((other) => other.id !== room.id && contact(room, other))
-
-/** Paredes que voltaram porque dois pedaços deixaram de se encostar, com os nomes que se viam. */
-export function lostWalls(before: House, after: House): [string, string][] {
-  const still = new Set(openSegments(after).map(({ link }) => [link.a, link.b].sort().join()))
-  return openSegments(before)
-    .map(({ link }) => link)
-    .filter((link) => !still.has([link.a, link.b].sort().join()))
-    .filter((link) => [link.a, link.b].every((id) => after.rooms.some((r) => r.id === id)))
-    .map(({ a, b }) => {
-      const names: [string, string] = [roomName(before, a), roomName(before, b)]
-      // Pedaços do mesmo cômodo se distinguem pelo nome próprio.
-      return names[0] !== names[1] ? names : [before.rooms.find((r) => r.id === a)!.name, before.rooms.find((r) => r.id === b)!.name]
-    })
-}
