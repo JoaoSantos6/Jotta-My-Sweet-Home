@@ -3,7 +3,7 @@ id: SPEC-004
 titulo: "Portas, vista e paredes que se separam"
 prd: n/a                    # nível médio não gera PRD
 adr: [ADR-001, ADR-002]
-status: aprovada
+status: concluida
 data: 2026-12-28
 dificuldade: medio
 refatoracao: false
