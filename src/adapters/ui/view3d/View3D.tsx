@@ -75,7 +75,7 @@ export default function View3D({ house, choice, children }: Props) {
       if (box.clientWidth === 0 || box.clientHeight === 0) return
       current.resize(box.clientWidth, box.clientHeight)
       if (!framed) {
-        current.frame(latest.current)
+        current.frame(latest.current, strip())
         // Um botão tocado enquanto o 3D carregava.
         if (chosen.current.id) go(false)
       }
@@ -94,7 +94,7 @@ export default function View3D({ house, choice, children }: Props) {
     <div className="stage" ref={stage}>
       {failed && <p className="message">Este aparelho não conseguiu abrir o 3D. A planta 2D continua funcionando.</p>}
       <div className="tools">
-        {!failed && <FitButton onClick={() => (choice.id ? go(false) : scene.current?.frame(house))} />}
+        {!failed && <FitButton onClick={() => (choice.id ? go(false) : scene.current?.frame(house, strip()))} />}
         {children}
       </div>
     </div>

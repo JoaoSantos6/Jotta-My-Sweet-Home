@@ -32,3 +32,4 @@
 - [x] TASK-004.04 — Manter as paredes encostadas (aprovada pelo QA em 2026-12-28)
 - [x] TASK-005.01 — Ir ate um comodo pela barra (aprovada pelo QA em 2026-12-28)
 - [x] TASK-005.02 — Ver dentro do comodo escolhido (aprovada pelo QA em 2026-12-28)
+- [x] TASK-005.03 — Aproximar onde estao os dedos (aprovada pelo QA em 2026-12-28)

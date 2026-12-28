@@ -5,7 +5,7 @@ import { corners, fitDistance, floorCenter, OPENING } from './camera'
 test('a câmera do cômodo é a mais próxima em que piso e paredes cabem abaixo dos botões', () => {
   const lens = { fov: 45, aspect: 390 / 500 }
   const top = 62 / 500
-  for (const box of [{ x: 800, y: 0, width: 250, depth: 350 }, { x: 0, y: 0, width: 1050, depth: 350 }, { x: 0, y: 0, width: 120, depth: 900 }]) {
+  for (const box of [{ x: 800, y: 0, width: 250, depth: 350 }, { x: 0, y: 0, width: 1050, depth: 350 }, { x: 0, y: 0, width: 120, depth: 900 }, { x: 0, y: 0, width: 700, depth: 700 }, { x: 0, y: 0, width: 350, depth: 1050 }]) {
     for (let theta = 0; theta < 6.2; theta += 0.7) {
       const distance = fitDistance(box, { phi: OPENING.phi, theta }, lens, top, { min: 1, max: 200 })
       const inside = (d: number) => {

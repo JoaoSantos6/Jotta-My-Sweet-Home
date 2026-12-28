@@ -167,18 +167,23 @@ export class HouseScene {
     this.render()
   }
 
-  /** A vista de abertura: do alto e de lado, com a casa inteira na tela. */
-  private opening(house: House) {
-    const b = houseBounds(house) ?? { x: 0, y: 0, width: 500, depth: 500 }
-    const radius = (Math.hypot(b.width, b.depth) / 2) * M
-    const halfAngle = Math.atan(Math.tan((this.camera.fov * Math.PI) / 360) * Math.min(1, this.camera.aspect))
-    const distance = (radius * 1.02) / Math.sin(halfAngle)
-    return { target: floorCenter(b), radius, view: new Spherical(distance, OPENING.phi, OPENING.theta) }
+  /** A menor distância em que o retângulo cabe abaixo da faixa de `top` px coberta pelos botões. */
+  private fit(box: Rect, theta: number, top: number): number {
+    const limits = { min: this.controls.minDistance, max: this.controls.maxDistance }
+    const share = top / Math.max(1, this.canvas.clientHeight)
+    return fitDistance(box, { phi: OPENING.phi, theta }, this.camera, share, limits)
   }
 
-  frame(house: House): void {
+  /** A vista de abertura: do alto e de lado, com a casa inteira na tela. */
+  private opening(house: House, top: number) {
+    const b = houseBounds(house) ?? { x: 0, y: 0, width: 500, depth: 500 }
+    const radius = (Math.hypot(b.width, b.depth) / 2) * M
+    return { target: floorCenter(b), radius, view: new Spherical(this.fit(b, OPENING.theta, top), OPENING.phi, OPENING.theta) }
+  }
+
+  frame(house: House, top: number): void {
     this.stop()
-    const { target, radius, view } = this.opening(house)
+    const { target, radius, view } = this.opening(house, top)
     this.sun.position.copy(target).add(new Vector3(-0.5, 1.6, 0.7).multiplyScalar(radius + 3))
     this.sun.target.position.copy(target)
     const reach = radius + 1
@@ -197,12 +202,9 @@ export class HouseScene {
     let end: { target: Vector3; view: Spherical }
     if (box) {
       const theta = this.controls.getAzimuthalAngle()
-      const limits = { min: this.controls.minDistance, max: this.controls.maxDistance }
-      const share = top / Math.max(1, this.canvas.clientHeight)
-      const distance = fitDistance(box, { phi: OPENING.phi, theta }, this.camera, share, limits)
-      end = { target: floorCenter(box), view: new Spherical(distance, OPENING.phi, theta) }
+      end = { target: floorCenter(box), view: new Spherical(this.fit(box, theta, top), OPENING.phi, theta) }
     } else {
-      end = this.opening(house)
+      end = this.opening(house, top)
     }
     if (!animate) return this.place(end.target, end.view)
 
