@@ -27,4 +27,3 @@
 - [x] TASK-004.02 — Porta de correr (aprovada pelo QA em 2026-12-28)
 - [x] TASK-004.03 — Mover a vista sem levar comodos (aprovada pelo QA em 2026-12-28)
 - [x] TASK-004.04 — Manter as paredes encostadas (aprovada pelo QA em 2026-12-28)
-- [x] TASK-004.04 — Manter as paredes encostadas (aprovada pelo QA em 2026-12-28)
