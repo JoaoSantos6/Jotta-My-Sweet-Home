@@ -26,6 +26,10 @@ export interface Opening {
   /** Distância do canto esquerdo (lados horizontais) ou superior (verticais). */
   readonly offset: number
   readonly width: number
+  /** Só de porta. Dobradiça no fim do vão (direita ou baixo); ausente, no começo. */
+  readonly hinge?: 'end'
+  /** Só de porta. Abre para fora do cômodo a que pertence; ausente, para dentro. */
+  readonly swing?: 'out'
 }
 
 export interface Furniture {

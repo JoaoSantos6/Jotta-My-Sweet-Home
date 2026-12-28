@@ -7,7 +7,11 @@ const type = async (name, value) => {
   await page.getByLabel(name).press('Enter')
 }
 const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('jotta-my-sweet-home:casa')))
-const view = () => page.locator('.plan > g').getAttribute('transform')
+// A planta se ajusta um instante depois de o painel mudar de tamanho.
+const view = async () => {
+  await page.waitForTimeout(200)
+  return page.locator('.plan > g').getAttribute('transform')
+}
 const load = async (house) => {
   await page.evaluate((h) => localStorage.setItem('jotta-my-sweet-home:casa', JSON.stringify(h)), house)
   await page.reload()

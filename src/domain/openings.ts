@@ -143,6 +143,21 @@ export const replaceOpening = (house: House, opening: Opening): House => ({
   openings: house.openings.map((o) => (o.id === opening.id ? opening : o)),
 })
 
+/** Troca a dobradiça de lado. */
+export function flipHinge(house: House, id: string): House {
+  return changeDoor(house, id, ({ hinge, ...door }) => (hinge ? door : { ...door, hinge: 'end' }))
+}
+
+/** Passa a abrir para fora, ou volta a abrir para dentro. */
+export function flipSwing(house: House, id: string): House {
+  return changeDoor(house, id, ({ swing, ...door }) => (swing ? door : { ...door, swing: 'out' }))
+}
+
+function changeDoor(house: House, id: string, change: (door: Opening) => Opening): House {
+  const door = house.openings.find((o) => o.id === id && o.kind === 'door')
+  return door ? replaceOpening(house, change(door)) : house
+}
+
 const DOOR_WIDTH = 80
 const WINDOW_WIDTH = 120
 

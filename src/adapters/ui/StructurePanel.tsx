@@ -1,14 +1,14 @@
 import { Fragment, useState } from 'react'
 import type { ReactNode } from 'react'
 import { joins, lostWalls, namerOf, neighbors, piecesOf, roomName } from '../../domain/links'
-import { innerRect, innerSpan } from '../../domain/openings'
+import { flipHinge, flipSwing, innerRect, innerSpan } from '../../domain/openings'
 import { formatMeters, houseBounds } from '../../domain/house'
 import type { House, Opening, Room, Side } from '../../domain/house'
 import {
   addRoom, divideRooms, emptyHouse, linkRooms, splitRoom, removeOpening, removeRoom, renameRoom, resizeRoom, updateOpening,
 } from '../../domain/structure'
 import { NumberField, TextField } from './fields'
-import { DivideIcon, JoinIcon, OpenIcon, SplitIcon } from './icons'
+import { DivideIcon, DoorIcon, JoinIcon, OpenIcon, SplitIcon } from './icons'
 import type { Selection } from './selection'
 
 interface Shared {
@@ -224,6 +224,24 @@ export function LinkPanel({ first, second, house, apply, onSelect }: Shared & { 
   )
 }
 
+/** Cada ícone mostra como a porta fica depois do toque. */
+function DoorButtons({ door, apply }: { door: Opening; apply: Shared['apply'] }) {
+  const { id, side, hinge, swing } = door
+  const vertical = side === 'left' || side === 'right'
+  const inward = side === 'top' || side === 'left' ? 1 : -1
+  const dir = swing ? (-inward as 1 | -1) : inward
+  return (
+    <div className="row even" role="group" aria-label="Para onde a porta abre">
+      <Action icon={<DoorIcon vertical={vertical} dir={dir} hingeEnd={!hinge} />} onClick={() => apply((h) => flipHinge(h, id))}>
+        Trocar dobradiça
+      </Action>
+      <Action icon={<DoorIcon vertical={vertical} dir={-dir as 1 | -1} hingeEnd={!!hinge} />} onClick={() => apply((h) => flipSwing(h, id))}>
+        Abrir para {swing ? 'dentro' : 'fora'}
+      </Action>
+    </div>
+  )
+}
+
 export function OpeningPanel({ opening, house, apply, onSelect }: Shared & { opening: Opening }) {
   const { id, roomId } = opening
   const room = house.rooms.find((r) => r.id === roomId)
@@ -246,13 +264,14 @@ export function OpeningPanel({ opening, house, apply, onSelect }: Shared & { ope
       <div className="row fields">
         <NumberField
           id="distancia"
-          label={vertical ? 'Do canto de cima (cm)' : 'Da esquerda (cm)'}
+          label={vertical ? 'De cima (cm)' : 'Da esquerda (cm)'}
           value={Math.max(0, opening.offset - lead)}
           onCommit={(distance) => apply((h) => updateOpening(h, id, { offset: distance + lead }))}
         />
         <NumberField id="largura" label="Largura (cm)" value={opening.width} onCommit={(width) => apply((h) => updateOpening(h, id, { width }))} />
         <button onClick={() => { apply((h) => removeOpening(h, id)); back() }}>Remover</button>
       </div>
+      {opening.kind === 'door' && <DoorButtons door={opening} apply={apply} />}
     </section>
   )
 }

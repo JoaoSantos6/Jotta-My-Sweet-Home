@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { doorPath } from './door'
 
 export function UndoIcon({ flip = false }: { flip?: boolean }) {
   return (
@@ -52,4 +53,14 @@ export const SplitIcon = () => (
   <Drawing>
     <path d="M2 5h8v14H2zM16 5h6v14h-6zM11.5 12h3M13 10l2 2-2 2" />
   </Drawing>
+)
+
+/** A própria porta em miniatura, na orientação da parede. */
+export const DoorIcon = ({ vertical, dir, hingeEnd }: { vertical: boolean; dir: 1 | -1; hingeEnd: boolean }) => (
+  <svg className="icon door-icon" viewBox={vertical ? '-16 -9 32 32' : '-9 -16 32 32'} aria-hidden="true">
+    <g transform={vertical ? 'matrix(0 1 1 0 0 0)' : undefined}>
+      <path d="M-8 0H0M14 0H22" strokeWidth="4" />
+      <path d={doorPath(14, dir, hingeEnd)} />
+    </g>
+  </svg>
 )

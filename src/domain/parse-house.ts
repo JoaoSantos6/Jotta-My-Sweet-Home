@@ -33,11 +33,20 @@ const room = (r: Raw): Room => ({
   width: number(r.width, 1), depth: number(r.depth, 1),
   ...(r.lead === true ? { lead: true } : {}),
 })
-const opening = (r: Raw): Opening => ({
-  id: text(r.id), kind: oneOf(r.kind, ['door', 'window']), roomId: text(r.roomId),
-  side: oneOf(r.side, ['top', 'right', 'bottom', 'left']),
-  offset: number(r.offset, 0), width: number(r.width, 1),
+/** Numa janela os campos de porta são ignorados; numa porta, só valem os valores conhecidos. */
+const door = (r: Raw): Pick<Opening, 'hinge' | 'swing'> => ({
+  ...(r.hinge === undefined ? {} : { hinge: oneOf(r.hinge, ['end']) }),
+  ...(r.swing === undefined ? {} : { swing: oneOf(r.swing, ['out']) }),
 })
+const opening = (r: Raw): Opening => {
+  const kind = oneOf(r.kind, ['door', 'window'])
+  return {
+    id: text(r.id), kind, roomId: text(r.roomId),
+    side: oneOf(r.side, ['top', 'right', 'bottom', 'left']),
+    offset: number(r.offset, 0), width: number(r.width, 1),
+    ...(kind === 'door' ? door(r) : {}),
+  }
+}
 const furniture = (r: Raw): Furniture => ({
   id: text(r.id), type: text(r.type), name: text(r.name), x: number(r.x), y: number(r.y),
   width: number(r.width, 1), depth: number(r.depth, 1), height: number(r.height, 1), rotation: number(r.rotation),

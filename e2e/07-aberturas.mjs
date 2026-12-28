@@ -47,7 +47,7 @@ const at = ([x, y]) => [{ x, y, id: 0 }]
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(from) })
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(to) })
 await page.waitForFunction(() => document.querySelector('[data-opening=o1].selected'))
-const live = await page.getByLabel('Do canto de cima (cm)').inputValue()
+const live = await page.getByLabel('De cima (cm)').inputValue()
 check(live === '255', `painel mostra a distância durante o arraste (${live})`)
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 check((await opening('o1')).offset === 260, 'solta onde o painel mostrava')

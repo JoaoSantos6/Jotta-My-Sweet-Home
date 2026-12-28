@@ -4,6 +4,7 @@ import { largestPiece, openSegments, piecesOf, roomName } from '../../domain/lin
 import { innerRect } from '../../domain/openings'
 import { computeWalls, placeOpenings, wallRect } from '../../domain/walls'
 import type { PlacedOpening } from '../../domain/walls'
+import { doorPath } from './door'
 
 const box = (r: Rect) => ({ x: r.x, y: r.y, width: r.width, height: r.depth })
 
@@ -69,13 +70,12 @@ function OpeningSymbol({ placed, touch, selected }: { placed: PlacedOpening; tou
   const half = WALL_THICKNESS / 2
   // Desenha como se a parede fosse horizontal e, se preciso, espelha para a vertical.
   const transform = horizontal ? `translate(${start} ${at})` : `matrix(0 1 1 0 ${at} ${start})`
-  // A porta abre para dentro do cômodo a que pertence.
   const inward = opening.side === 'top' || opening.side === 'left' ? 1 : -1
   return (
     <g transform={transform} className={selected ? `${opening.kind} selected` : opening.kind} data-opening={opening.id}>
       <rect className="gap" x={0} y={-half} width={w} height={WALL_THICKNESS} />
       {opening.kind === 'door' ? (
-        <path d={`M0 0V${w * inward}A${w} ${w} 0 0 ${inward > 0 ? 0 : 1} ${w} 0`} />
+        <path d={doorPath(w, opening.swing ? (-inward as 1 | -1) : inward, opening.hinge === 'end')} />
       ) : (
         <path d={`M0 ${-half}H${w}M0 0H${w}M0 ${half}H${w}`} />
       )}

@@ -92,6 +92,7 @@ h2 { font-size: 18px; font-weight: 600; }
 .switch { display: flex; padding: 3px; border-radius: 10px; background: var(--paper); }
 .switch button { border-color: transparent; }
 .switch [aria-pressed='true'] { background: var(--plan); }
+.door-icon { width: 32px; height: 32px; flex: none; }
 /* Altura fixa: um aviso não pode mudar o tamanho da planta. */
 .action { display: flex; align-items: center; justify-content: center; gap: 6px; }
 /* Levantar ou separar parede salta aos olhos. */
