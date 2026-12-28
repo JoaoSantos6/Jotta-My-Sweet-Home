@@ -3,7 +3,7 @@ id: SPEC-006
 titulo: "Cores dos móveis no 3D"
 prd: n/a                    # nível médio não gera PRD
 adr: [ADR-001, ADR-002]
-status: em-revisao
+status: aprovada
 data: 2026-12-28
 dificuldade: medio
 refatoracao: false
@@ -132,9 +132,9 @@ Segue a ADR-001: a lista de cores e a troca ficam no domínio, sem tons de tela;
 ### Aprovação do usuário
 | Item | Decisão |
 |------|---------|
-| Decisões 3 a 5 | _(pendente)_ |
-| Documentos revisados | _(pendente)_ |
-| Modelo que executa as TASKs | _(pendente)_ |
+| Decisões 3 a 5 | confirmadas em 2026-12-28 |
+| Documentos revisados | aprovados em 2026-12-28 |
+| Modelo que executa as TASKs | Claude Sonnet 5.6; QA no Sonnet |
 
 ## [E] Execution — Plano de Execução
 
