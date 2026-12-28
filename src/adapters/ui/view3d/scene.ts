@@ -12,6 +12,8 @@ import { furnitureParts } from './furniture-parts'
 import type { Tone } from './furniture-parts'
 import { corners, fitDistance, floorCenter, M, OPENING } from './camera'
 import { zoomAt } from './zoom'
+import { meshesOf, pickFurniture } from './pick'
+import { TapWatcher } from './tap'
 
 /** Duração da ida da câmera até um cômodo. */
 const TRAVEL_MS = 400
@@ -50,7 +52,10 @@ export function wallGroup(
     group.add(mesh, outline)
   }
   for (const p of panels) {
-    group.add(boxMesh(p.x + p.width / 2, p.y + p.depth / 2, p.bottom, p.width, p.depth, p.height, materials[p.tone]))
+    const mesh = boxMesh(p.x + p.width / 2, p.y + p.depth / 2, p.bottom, p.width, p.depth, p.height, materials[p.tone])
+    // Pelo vidro se toca no que está atrás.
+    mesh.userData.passThrough = p.tone === 'glass'
+    group.add(mesh)
   }
   return group
 }
@@ -103,6 +108,14 @@ export class HouseScene {
   private home: Rect | null = null
   private travel = 0
   private readonly fingers = new Map<number, { x: number; y: number }>()
+  private readonly tap = new TapWatcher()
+  /** A câmera antes do toque: um tremor do dedo não pode girá-la. */
+  private pose = { position: new Vector3(), target: new Vector3() }
+  private readonly pieces = new Map<string, { group: Group; size: Furniture }>()
+  private selected: string | null = null
+  private readonly outline = new LineBasicMaterial({ color: 0xffd23f, depthTest: false })
+  /** Chamado num toque sobre o desenho, com o móvel sob o dedo ou null. */
+  onTap: (furniture: string | null) => void = () => {}
 
   constructor(private readonly canvas: HTMLCanvasElement, background: string) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true })
@@ -120,6 +133,8 @@ export class HouseScene {
     this.controls.maxDistance = 200
     // A pinça e a roda aproximam o que está sob os dedos (ver zoom.ts); a biblioteca gira e desloca.
     this.controls.enableZoom = false
+    // Na captura: roda antes de a biblioteca parar a câmera, para saber se ela estava em movimento.
+    canvas.addEventListener('pointerdown', this.begin, { capture: true })
     canvas.addEventListener('pointerdown', this.press)
     canvas.addEventListener('pointermove', this.pinch)
     canvas.addEventListener('pointerup', this.lift)
@@ -150,14 +165,44 @@ export class HouseScene {
         group.add(boxMesh(p.x, p.y, p.bottom, p.width, p.depth, p.height, this.materials[p.tone]))
       }
       placeFurniture(group, f)
+      group.userData.furniture = f.id
+      this.pieces.set(f.id, { group, size: f })
       this.content.add(group)
     }
+    this.mark()
     this.scene.add(this.content)
     this.home = houseBounds(house)
     this.canvas.dataset.furniture = String(house.furniture.length)
     this.canvas.dataset.rooms = String(house.rooms.length)
     this.renderer.shadowMap.needsUpdate = true
     this.render()
+  }
+
+  /** Contorno amarelo no móvel escolhido. */
+  select(furniture: string | null): void {
+    this.selected = furniture
+    this.mark()
+    this.render()
+  }
+
+  private mark(): void {
+    for (const { group } of this.pieces.values()) {
+      for (const child of group.children.filter((c) => c.userData.outline)) {
+        ;(child as LineSegments).geometry.dispose()
+        group.remove(child)
+      }
+    }
+    const chosen = this.selected ? this.pieces.get(this.selected) : undefined
+    this.canvas.dataset.picked = chosen ? this.selected! : ''
+    if (!chosen) return
+    const { width, depth, height } = chosen.size
+    const box = new BoxGeometry(width * M, height * M, depth * M)
+    const lines = new LineSegments(new EdgesGeometry(box), this.outline)
+    box.dispose()
+    lines.position.y = (height / 2) * M
+    lines.renderOrder = 1
+    lines.userData.outline = true
+    chosen.group.add(lines)
   }
 
   /** O retângulo do cômodo escolhido e os pedaços dele; null é a casa toda. */
@@ -227,15 +272,31 @@ export class HouseScene {
     this.travel = requestAnimationFrame(step)
   }
 
+  private readonly begin = (event: PointerEvent) => {
+    this.pose = { position: this.camera.position.clone(), target: this.controls.target.clone() }
+    this.tap.press(event.pointerId, event.clientX, event.clientY, event.timeStamp, !this.travel && event.button === 0)
+  }
+
   private readonly press = (event: PointerEvent) => {
     if (event.pointerType === 'touch') this.fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
   }
 
   private readonly lift = (event: PointerEvent) => {
     this.fingers.delete(event.pointerId)
+    if (event.type === 'pointercancel') return this.tap.cancel(event.pointerId)
+    const point = this.tap.lift(event.pointerId, event.clientX, event.clientY, event.timeStamp)
+    if (!point) return
+    this.camera.position.copy(this.pose.position)
+    this.controls.target.copy(this.pose.target)
+    this.controls.update()
+    this.render()
+    const box = this.canvas.getBoundingClientRect()
+    const at = { x: point.x - box.left, y: point.y - box.top }
+    this.onTap(pickFurniture(meshesOf(this.content), this.camera, at, box))
   }
 
   private readonly pinch = (event: PointerEvent) => {
+    this.tap.move(event.pointerId, event.clientX, event.clientY)
     if (!this.fingers.has(event.pointerId)) return
     const spread = () => {
       const [a, b] = [...this.fingers.values()]
@@ -289,7 +350,7 @@ export class HouseScene {
     this.stop()
     this.controls.dispose()
     this.clear()
-    for (const material of [...Object.values(this.materials), this.wall, this.floor, this.edge]) material.dispose()
+    for (const material of [...Object.values(this.materials), this.wall, this.floor, this.edge, this.outline]) material.dispose()
     this.sun.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()
@@ -302,6 +363,7 @@ export class HouseScene {
     })
     this.content = new Group()
     this.walls = []
+    this.pieces.clear()
   }
 
   private readonly render = () => {

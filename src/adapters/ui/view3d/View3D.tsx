@@ -10,18 +10,23 @@ interface Props {
   house: House
   /** O cômodo escolhido na barra; `order` muda a cada toque, mesmo no mesmo botão. */
   choice: Choice
+  /** O móvel escolhido com um toque. */
+  picked: string | null
+  onPick(furniture: string | null): void
   children?: ReactNode
 }
 
 const stillness = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export default function View3D({ house, choice, children }: Props) {
+export default function View3D({ house, choice, picked, onPick, children }: Props) {
   const stage = useRef<HTMLDivElement>(null)
   const scene = useRef<HouseScene | null>(null)
   const latest = useRef(house)
   const [failed, setFailed] = useState(false)
   const chosen = useRef(choice)
   const done = useRef(choice.order)
+  const marked = useRef(picked)
+  const tapped = useRef(onPick)
 
   /** Altura da faixa do alto coberta pelos botões. */
   function strip() {
@@ -38,6 +43,15 @@ export default function View3D({ house, choice, children }: Props) {
     latest.current = house
     scene.current?.show(house)
   }, [house])
+
+  useEffect(() => {
+    tapped.current = onPick
+  }, [onPick])
+
+  useEffect(() => {
+    marked.current = picked
+    scene.current?.select(picked)
+  }, [picked])
 
   useEffect(() => {
     chosen.current = choice
@@ -68,7 +82,9 @@ export default function View3D({ house, choice, children }: Props) {
       return
     }
     scene.current = current
+    current.onTap = (furniture) => tapped.current(furniture)
     current.show(latest.current)
+    current.select(marked.current)
     current.focus(boxOf(latest.current, chosen.current.id), piecesFor(latest.current, chosen.current.id))
     let framed = false
     const observer = new ResizeObserver(() => {

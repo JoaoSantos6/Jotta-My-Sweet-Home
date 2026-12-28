@@ -13,6 +13,7 @@ import type { Placeable } from '../../domain/openings'
 import { joins } from '../../domain/links'
 import { findRoomOverlaps } from '../../domain/structure'
 import { RoomBar } from './RoomBar'
+import { Furniture3DPanel } from './Furniture3DPanel'
 import type { Choice } from './rooms'
 import type { Resized } from './selection'
 import { BackupPanel } from './BackupPanel'
@@ -44,10 +45,14 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
   const [resized, setResized] = useState<Resized | null>(null)
   // O cômodo visto de perto no 3D. O 3D sempre abre na casa toda.
   const [choice, setChoice] = useState<Choice>({ id: null, order: 0 })
+  // O móvel tocado no 3D; não mexe na seleção do 2D.
+  const [picked, setPicked] = useState<string | null>(null)
   const center = useRef<(() => Point) | null>(null)
   const conflicts = useMemo(() => findConflicts(house), [house])
   // Escolhido que deixou de existir: volta a destacar a casa toda, sem mover a câmera.
   if (choice.id && !house.rooms.some((r) => r.id === choice.id)) setChoice({ ...choice, id: null })
+  const pickedItem = house.furniture.find((f) => f.id === picked)
+  if (picked && !pickedItem) setPicked(null)
   const apply = (change: Parameters<HouseEditor['apply']>[0]) => editor.apply(change)
   const selectFurniture = (id: string | null) => setSelection(id === null ? null : { kind: 'furniture', id })
 
@@ -109,6 +114,7 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
     setView(next)
     setPlacing(null)
     setChoice((c) => ({ ...c, id: null }))
+    setPicked(null)
   }
   const viewSwitch = <Switch<View> label="Visualização" options={[['2d', '2D'], ['3d', '3D']]} value={view} onChange={changeView} />
 
@@ -143,7 +149,7 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
         </Plan2D>
       ) : (
         <Suspense fallback={<div className="stage"><p className="message">Montando a casa em 3D…</p></div>}>
-          <View3D house={house} choice={choice}>{viewSwitch}</View3D>
+          <View3D house={house} choice={choice} picked={picked} onPick={(id) => !backingUp && setPicked(id)}>{viewSwitch}</View3D>
         </Suspense>
       )}
       <div className="panel">
@@ -152,7 +158,13 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
         ) : view === '2d' ? (
           panel()
         ) : (
-          <RoomBar house={house} chosen={choice.id} onChoose={(id) => setChoice((c) => ({ id, order: c.order + 1 }))} />
+          // Os dois ocupam o mesmo lugar: a altura não muda, nem o tamanho do desenho. */
+          <div className="stack">
+            <div className={pickedItem ? 'away' : undefined} inert={!!pickedItem}>
+              <RoomBar house={house} chosen={choice.id} onChoose={(id) => setChoice((c) => ({ id, order: c.order + 1 }))} />
+            </div>
+            {pickedItem && <Furniture3DPanel item={pickedItem} onClose={() => setPicked(null)} />}
+          </div>
         )}
       </div>
     </div>
