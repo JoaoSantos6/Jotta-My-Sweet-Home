@@ -12,6 +12,8 @@ import { placeOpening } from '../../domain/openings'
 import type { Placeable } from '../../domain/openings'
 import { joins } from '../../domain/links'
 import { findRoomOverlaps } from '../../domain/structure'
+import { RoomBar } from './RoomBar'
+import type { Choice } from './rooms'
 import type { Resized } from './selection'
 import { BackupPanel } from './BackupPanel'
 import { CatalogPanel } from './CatalogPanel'
@@ -40,8 +42,12 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
   const [step, setStep] = useState<Step>(1)
   // A última medida digitada, para o painel avisar e oferecer o que esticar.
   const [resized, setResized] = useState<Resized | null>(null)
+  // O cômodo visto de perto no 3D. O 3D sempre abre na casa toda.
+  const [choice, setChoice] = useState<Choice>({ id: null, order: 0 })
   const center = useRef<(() => Point) | null>(null)
   const conflicts = useMemo(() => findConflicts(house), [house])
+  // Escolhido que deixou de existir: volta a destacar a casa toda, sem mover a câmera.
+  if (choice.id && !house.rooms.some((r) => r.id === choice.id)) setChoice({ ...choice, id: null })
   const apply = (change: Parameters<HouseEditor['apply']>[0]) => editor.apply(change)
   const selectFurniture = (id: string | null) => setSelection(id === null ? null : { kind: 'furniture', id })
 
@@ -102,6 +108,7 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
   const changeView = (next: View) => {
     setView(next)
     setPlacing(null)
+    setChoice((c) => ({ ...c, id: null }))
   }
   const viewSwitch = <Switch<View> label="Visualização" options={[['2d', '2D'], ['3d', '3D']]} value={view} onChange={changeView} />
 
@@ -136,7 +143,7 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
         </Plan2D>
       ) : (
         <Suspense fallback={<div className="stage"><p className="message">Montando a casa em 3D…</p></div>}>
-          <View3D house={house}>{viewSwitch}</View3D>
+          <View3D house={house} choice={choice}>{viewSwitch}</View3D>
         </Suspense>
       )}
       <div className="panel">
@@ -145,7 +152,7 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
         ) : view === '2d' ? (
           panel()
         ) : (
-          <p className="row hint">Arraste para girar e use dois dedos para aproximar ou deslocar. Para mudar algo, volte ao 2D.</p>
+          <RoomBar house={house} chosen={choice.id} onChoose={(id) => setChoice((c) => ({ id, order: c.order + 1 }))} />
         )}
       </div>
     </div>

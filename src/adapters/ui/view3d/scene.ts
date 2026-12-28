@@ -1,17 +1,18 @@
 import {
   BoxGeometry, BufferGeometry, Color, DirectionalLight, DoubleSide, EdgesGeometry, Group, HemisphereLight, LineBasicMaterial,
-  LineSegments, Mesh, MeshLambertMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer,
+  LineSegments, Mesh, MeshLambertMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Scene, Spherical, Vector3, WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { houseBounds } from '../../../domain/house'
-import type { Furniture, House } from '../../../domain/house'
+import type { Furniture, House, Rect } from '../../../domain/house'
 import { wallSolids } from '../../../domain/solids'
 import type { WallSolids } from '../../../domain/solids'
 import { furnitureParts } from './furniture-parts'
 import type { Tone } from './furniture-parts'
+import { corners, fitDistance, floorCenter, M, OPENING } from './camera'
 
-/** Three.js usa metros, com y para cima; na planta, y é a profundidade. */
-const M = 0.01
+/** Duração da ida da câmera até um cômodo. */
+const TRAVEL_MS = 400
 
 const TONES: Record<Tone, number> = {
   wood: 0xc99a62, fabric: 0x5f86c9, white: 0xf3f6fb, dark: 0x2f3c55, glass: 0xbfe0ff, rug: 0xe5b94e,
@@ -81,6 +82,9 @@ export class HouseScene {
   private readonly edge = new LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45 })
   private content = new Group()
   private walls: WallGroup[] = []
+  private focused: Rect | null = null
+  private home: Rect | null = null
+  private travel = 0
 
   constructor(private readonly canvas: HTMLCanvasElement, background: string) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true })
@@ -97,6 +101,8 @@ export class HouseScene {
     this.controls.minDistance = 1
     this.controls.maxDistance = 200
     this.controls.addEventListener('change', this.render)
+    // Um dedo no desenho interrompe o movimento onde ele estiver.
+    this.controls.addEventListener('start', this.stop)
   }
 
   show(house: House): void {
@@ -122,27 +128,87 @@ export class HouseScene {
       this.content.add(group)
     }
     this.scene.add(this.content)
+    this.home = houseBounds(house)
     this.canvas.dataset.furniture = String(house.furniture.length)
     this.canvas.dataset.rooms = String(house.rooms.length)
     this.renderer.shadowMap.needsUpdate = true
     this.render()
   }
 
-  /** Câmera do alto e de lado, com a casa inteira na tela. */
-  frame(house: House): void {
+  /** O retângulo do cômodo escolhido; null é a casa toda. */
+  focus(box: Rect | null): void {
+    this.focused = box
+    this.render()
+  }
+
+  /** A vista de abertura: do alto e de lado, com a casa inteira na tela. */
+  private opening(house: House) {
     const b = houseBounds(house) ?? { x: 0, y: 0, width: 500, depth: 500 }
-    const center = new Vector3((b.x + b.width / 2) * M, 0, (b.y + b.depth / 2) * M)
     const radius = (Math.hypot(b.width, b.depth) / 2) * M
     const halfAngle = Math.atan(Math.tan((this.camera.fov * Math.PI) / 360) * Math.min(1, this.camera.aspect))
     const distance = (radius * 1.02) / Math.sin(halfAngle)
-    this.camera.position.copy(center).addScaledVector(new Vector3(0.45, 1.15, 0.85).normalize(), distance)
-    this.controls.target.copy(center)
-    this.sun.position.copy(center).add(new Vector3(-0.5, 1.6, 0.7).multiplyScalar(radius + 3))
-    this.sun.target.position.copy(center)
+    return { target: floorCenter(b), radius, view: new Spherical(distance, OPENING.phi, OPENING.theta) }
+  }
+
+  frame(house: House): void {
+    this.stop()
+    const { target, radius, view } = this.opening(house)
+    this.sun.position.copy(target).add(new Vector3(-0.5, 1.6, 0.7).multiplyScalar(radius + 3))
+    this.sun.target.position.copy(target)
     const reach = radius + 1
     Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: radius * 5 + 15 })
     this.sun.shadow.camera.updateProjectionMatrix()
     this.renderer.shadowMap.needsUpdate = true
+    this.place(target, view)
+  }
+
+  /**
+   * Leva a câmera até o cômodo, mantendo a direção; sem `box`, volta à vista de abertura.
+   * `top` é a altura, em px, da faixa coberta pelos botões.
+   */
+  goTo(house: House, box: Rect | null, top: number, animate: boolean): void {
+    this.stop()
+    let end: { target: Vector3; view: Spherical }
+    if (box) {
+      const theta = this.controls.getAzimuthalAngle()
+      const limits = { min: this.controls.minDistance, max: this.controls.maxDistance }
+      const share = top / Math.max(1, this.canvas.clientHeight)
+      const distance = fitDistance(box, { phi: OPENING.phi, theta }, this.camera, share, limits)
+      end = { target: floorCenter(box), view: new Spherical(distance, OPENING.phi, theta) }
+    } else {
+      end = this.opening(house)
+    }
+    if (!animate) return this.place(end.target, end.view)
+
+    const from = this.controls.target.clone()
+    const start = new Spherical().setFromVector3(this.camera.position.clone().sub(from))
+    // Pelo lado mais curto.
+    const turn = Math.atan2(Math.sin(end.view.theta - start.theta), Math.cos(end.view.theta - start.theta))
+    const mix = (a: number, b: number, t: number) => a + (b - a) * t
+    const began = performance.now()
+    const step = () => {
+      const t = Math.min(1, (performance.now() - began) / TRAVEL_MS)
+      const eased = t * t * (3 - 2 * t)
+      this.travel = t < 1 ? requestAnimationFrame(step) : 0
+      this.canvas.dataset.frames = String(Number(this.canvas.dataset.frames ?? 0) + 1)
+      this.place(
+        from.clone().lerp(end.target, eased),
+        new Spherical(mix(start.radius, end.view.radius, eased), mix(start.phi, end.view.phi, eased), start.theta + turn * eased),
+      )
+    }
+    this.travel = requestAnimationFrame(step)
+  }
+
+  private readonly stop = () => {
+    if (!this.travel) return
+    cancelAnimationFrame(this.travel)
+    this.travel = 0
+    this.render()
+  }
+
+  private place(target: Vector3, view: Spherical): void {
+    this.camera.position.copy(target).add(new Vector3().setFromSpherical(view))
+    this.controls.target.copy(target)
     this.controls.update()
     this.render()
   }
@@ -155,6 +221,7 @@ export class HouseScene {
   }
 
   dispose(): void {
+    this.stop()
     this.controls.dispose()
     this.clear()
     for (const material of [...Object.values(this.materials), this.wall, this.floor, this.edge]) material.dispose()
@@ -178,6 +245,26 @@ export class HouseScene {
     hideNearWalls(this.walls, position, target)
     this.canvas.dataset.angle = this.controls.getAzimuthalAngle().toFixed(3)
     this.canvas.dataset.distance = this.controls.getDistance().toFixed(3)
+    this.canvas.dataset.polar = this.controls.getPolarAngle().toFixed(3)
+    this.canvas.dataset.moving = this.travel ? '1' : ''
     this.renderer.render(this.scene, this.camera)
+    this.report()
+  }
+
+  /** Onde o que está escolhido aparece na tela, em px do desenho (usado pelos roteiros de teste). */
+  private report(): void {
+    const box = this.focused ?? this.home
+    if (!box) return
+    this.camera.updateMatrixWorld()
+    const { clientWidth: width, clientHeight: height } = this.canvas
+    const px = (point: Vector3) => {
+      const p = point.project(this.camera)
+      return [((p.x + 1) / 2) * width, ((1 - p.y) / 2) * height] as const
+    }
+    const points = corners(box).map(px)
+    const [xs, ys] = [points.map((p) => p[0]), points.map((p) => p[1])]
+    this.canvas.dataset.box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map(Math.round).join()
+    this.canvas.dataset.center = px(floorCenter(box)).map(Math.round).join()
+    this.canvas.dataset.target = [this.controls.target.x, this.controls.target.z].map((n) => n.toFixed(2)).join()
   }
 }

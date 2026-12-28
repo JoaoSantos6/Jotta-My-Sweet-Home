@@ -3,17 +3,52 @@ import type { ReactNode } from 'react'
 import type { House } from '../../../domain/house'
 import { FitButton } from '../icons'
 import { HouseScene } from './scene'
+import { boxOf } from '../rooms'
+import type { Choice } from '../rooms'
 
-export default function View3D({ house, children }: { house: House; children?: ReactNode }) {
+interface Props {
+  house: House
+  /** O cômodo escolhido na barra; `order` muda a cada toque, mesmo no mesmo botão. */
+  choice: Choice
+  children?: ReactNode
+}
+
+const stillness = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+export default function View3D({ house, choice, children }: Props) {
   const stage = useRef<HTMLDivElement>(null)
   const scene = useRef<HouseScene | null>(null)
   const latest = useRef(house)
   const [failed, setFailed] = useState(false)
+  const chosen = useRef(choice)
+  const done = useRef(choice.order)
+
+  /** Altura da faixa do alto coberta pelos botões. */
+  function strip() {
+    const tools = stage.current?.querySelector<HTMLElement>('.tools')
+    return tools ? tools.offsetTop + tools.offsetHeight : 0
+  }
+
+  function go(animate: boolean) {
+    const { id } = chosen.current
+    scene.current?.goTo(latest.current, boxOf(latest.current, id), strip(), animate && !stillness())
+  }
 
   useEffect(() => {
     latest.current = house
     scene.current?.show(house)
   }, [house])
+
+  useEffect(() => {
+    chosen.current = choice
+    scene.current?.focus(boxOf(house, choice.id))
+  }, [house, choice])
+
+  useEffect(() => {
+    if (done.current === choice.order) return
+    done.current = choice.order
+    go(true)
+  }, [choice.order])
 
   useEffect(() => {
     const box = stage.current!
@@ -34,11 +69,16 @@ export default function View3D({ house, children }: { house: House; children?: R
     }
     scene.current = current
     current.show(latest.current)
+    current.focus(boxOf(latest.current, chosen.current.id))
     let framed = false
     const observer = new ResizeObserver(() => {
       if (box.clientWidth === 0 || box.clientHeight === 0) return
       current.resize(box.clientWidth, box.clientHeight)
-      if (!framed) current.frame(latest.current)
+      if (!framed) {
+        current.frame(latest.current)
+        // Um botão tocado enquanto o 3D carregava.
+        if (chosen.current.id) go(false)
+      }
       framed = true
     })
     observer.observe(box)
@@ -54,7 +94,7 @@ export default function View3D({ house, children }: { house: House; children?: R
     <div className="stage" ref={stage}>
       {failed && <p className="message">Este aparelho não conseguiu abrir o 3D. A planta 2D continua funcionando.</p>}
       <div className="tools">
-        {!failed && <FitButton onClick={() => scene.current?.frame(house)} />}
+        {!failed && <FitButton onClick={() => (choice.id ? go(false) : scene.current?.frame(house))} />}
         {children}
       </div>
     </div>
