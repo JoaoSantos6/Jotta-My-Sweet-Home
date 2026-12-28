@@ -1,14 +1,12 @@
 # Task Board — SPEC-003
 
 ## 🔄 Tarefa Atual
-- TASK-003.01 — Medidas que nao mudam sozinhas (aprovada pelo Juiz; aguarda revisão do usuário)
+- Nenhuma: SPEC-003 concluída, aguarda o teste do usuário
 
 ## ⏭️ Próxima Tarefa
-- TASK-003.02 — Crescer para o lado livre
+- Nenhuma planejada
 
 ## 📋 Backlog
-- TASK-003.03 — Dividir e juntar com botoes claros
-- TASK-003.04 — Botoes direcionais na planta
 - TASK-001.05 — Backup e publicacao (código pronto; falta ligar o GitHub Pages)
 
 ## ✅ Concluídas
@@ -24,3 +22,4 @@
 - [x] TASK-003.01 — Medidas que nao mudam sozinhas (aprovada pelo QA em 2026-12-27)
 - [x] TASK-003.02 — Crescer para o lado livre (aprovada pelo QA em 2026-12-27)
 - [x] TASK-003.03 — Dividir e juntar com botoes claros (aprovada pelo QA em 2026-12-28)
+- [x] TASK-003.04 — Botoes direcionais na planta (aprovada pelo QA em 2026-12-28)
