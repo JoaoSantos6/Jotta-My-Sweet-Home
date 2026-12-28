@@ -29,6 +29,11 @@ export class TapWatcher {
     return time - down.time <= HOLD_MS ? { x, y } : null
   }
 
+  /** Um dedo encostou fora do desenho: já não é um toque de um dedo só. */
+  spoil(): void {
+    this.down = null
+  }
+
   cancel(id: number): void {
     this.active.delete(id)
     this.down = null

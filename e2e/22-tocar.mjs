@@ -80,6 +80,12 @@ await button('Concluir').click()
 await touch(page, [[[x, y], [x + 6, y]]], 2)
 check((await picked()) === 'm2' && (await camera()) === before, 'um tremor de 6 px ainda é toque e não gira a câmera')
 
+// Segundo dedo fora do desenho também anula o toque
+await button('Concluir').click()
+await touch(page, [[sofa, sofa], [[195, 800], [195, 800]]], 1)
+check((await picked()) === '', 'um segundo dedo no painel anula o toque')
+await tap(sofa)
+
 // Fora de qualquer móvel
 await tap([20, size.y + size.height - 20])
 check((await picked()) === '', 'tocar no fundo encerra a escolha')

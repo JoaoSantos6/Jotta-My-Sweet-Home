@@ -158,7 +158,7 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
         ) : view === '2d' ? (
           panel()
         ) : (
-          // Os dois ocupam o mesmo lugar: a altura não muda, nem o tamanho do desenho. */
+          // Os dois ocupam o mesmo lugar: a altura não muda, nem o tamanho do desenho.
           <div className="stack">
             <div className={pickedItem ? 'away' : undefined} inert={!!pickedItem}>
               <RoomBar house={house} chosen={choice.id} onChoose={(id) => setChoice((c) => ({ id, order: c.order + 1 }))} />

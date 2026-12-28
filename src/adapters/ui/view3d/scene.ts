@@ -135,6 +135,7 @@ export class HouseScene {
     this.controls.enableZoom = false
     // Na captura: roda antes de a biblioteca parar a câmera, para saber se ela estava em movimento.
     canvas.addEventListener('pointerdown', this.begin, { capture: true })
+    canvas.ownerDocument.addEventListener('pointerdown', this.elsewhere, { capture: true })
     canvas.addEventListener('pointerdown', this.press)
     canvas.addEventListener('pointermove', this.pinch)
     canvas.addEventListener('pointerup', this.lift)
@@ -277,6 +278,10 @@ export class HouseScene {
     this.tap.press(event.pointerId, event.clientX, event.clientY, event.timeStamp, !this.travel && event.button === 0)
   }
 
+  private readonly elsewhere = (event: PointerEvent) => {
+    if (event.target !== this.canvas) this.tap.spoil()
+  }
+
   private readonly press = (event: PointerEvent) => {
     if (event.pointerType === 'touch') this.fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
   }
@@ -347,6 +352,7 @@ export class HouseScene {
   }
 
   dispose(): void {
+    this.canvas.ownerDocument.removeEventListener('pointerdown', this.elsewhere, { capture: true })
     this.stop()
     this.controls.dispose()
     this.clear()
