@@ -20,6 +20,9 @@ export interface Panel extends Solid {
 export interface WallSolids {
   readonly horizontal: boolean
   readonly at: number
+  /** Onde a parede começa e termina, sobre a linha. */
+  readonly start: number
+  readonly end: number
   readonly solids: readonly Solid[]
   /** Folhas das portas de correr desta parede; somem junto com ela. */
   readonly panels: readonly Panel[]
@@ -75,6 +78,6 @@ export function wallSolids(house: House): WallSolids[] {
       return bottom > 0 ? [{ ...area, bottom: 0, height: bottom }, above] : [above]
     })
     const panels = holes.filter((h) => h.opening.sliding).flatMap((h) => slidingPanels(horizontal, at, h.start, h.end))
-    return { horizontal, at, solids, panels }
+    return { horizontal, at, start: wall.start, end: wall.end, solids, panels }
   })
 }

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { House } from '../../../domain/house'
 import { FitButton } from '../icons'
 import { HouseScene } from './scene'
-import { boxOf } from '../rooms'
+import { boxOf, piecesFor } from '../rooms'
 import type { Choice } from '../rooms'
 
 interface Props {
@@ -41,7 +41,7 @@ export default function View3D({ house, choice, children }: Props) {
 
   useEffect(() => {
     chosen.current = choice
-    scene.current?.focus(boxOf(house, choice.id))
+    scene.current?.focus(boxOf(house, choice.id), piecesFor(house, choice.id))
   }, [house, choice])
 
   useEffect(() => {
@@ -69,7 +69,7 @@ export default function View3D({ house, choice, children }: Props) {
     }
     scene.current = current
     current.show(latest.current)
-    current.focus(boxOf(latest.current, chosen.current.id))
+    current.focus(boxOf(latest.current, chosen.current.id), piecesFor(latest.current, chosen.current.id))
     let framed = false
     const observer = new ResizeObserver(() => {
       if (box.clientWidth === 0 || box.clientHeight === 0) return

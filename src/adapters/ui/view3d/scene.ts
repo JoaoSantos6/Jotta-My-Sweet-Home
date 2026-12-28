@@ -5,6 +5,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { houseBounds } from '../../../domain/house'
 import type { Furniture, House, Rect } from '../../../domain/house'
+import { blocksFloor } from '../../../domain/blocking'
 import { wallSolids } from '../../../domain/solids'
 import type { WallSolids } from '../../../domain/solids'
 import { furnitureParts } from './furniture-parts'
@@ -31,7 +32,7 @@ export function placeFurniture(object: Object3D, f: Furniture): void {
   object.rotation.y = (-f.rotation * Math.PI) / 180
 }
 
-export interface WallGroup extends Pick<WallSolids, 'horizontal' | 'at'> {
+export interface WallGroup extends Pick<WallSolids, 'horizontal' | 'at' | 'start' | 'end'> {
   readonly group: Group
 }
 
@@ -59,9 +60,23 @@ export function hideNearWalls(walls: readonly WallGroup[], camera: Vector3, targ
     const line = at * M
     const eye = (horizontal ? camera.z : camera.x) - line
     const focus = (horizontal ? target.z : target.x) - line
-    const hides = eye * focus < 0
-    for (const child of group.children) if (child instanceof Mesh) child.visible = !hides
+    standing(group, !(eye * focus < 0))
   }
+}
+
+/** Parede escondida vira só contorno. */
+function standing(group: Group, visible: boolean): void {
+  for (const child of group.children) if (child instanceof Mesh) child.visible = visible
+}
+
+/** Com um cômodo escolhido, some tudo o que estiver na frente do piso dele. */
+export function hideBlockingWalls(walls: readonly WallGroup[], camera: Vector3, floors: readonly Rect[]): string[] {
+  const eye = { x: camera.x / M, y: camera.z / M }
+  return walls.flatMap((wall) => {
+    const hides = blocksFloor(wall, eye, floors)
+    standing(wall.group, !hides)
+    return hides ? [`${wall.horizontal ? 'h' : 'v'}${wall.at}`] : []
+  })
 }
 
 /** Cena 3D só de leitura. Desenha apenas quando algo muda, para poupar bateria. */
@@ -83,6 +98,7 @@ export class HouseScene {
   private content = new Group()
   private walls: WallGroup[] = []
   private focused: Rect | null = null
+  private floors: readonly Rect[] = []
   private home: Rect | null = null
   private travel = 0
 
@@ -117,7 +133,7 @@ export class HouseScene {
     this.walls = wallSolids(house).map((wall) => {
       const group = wallGroup(wall, { wall: this.wall, edge: this.edge, frame: this.materials.dark, glass: this.materials.glass })
       this.content.add(group)
-      return { horizontal: wall.horizontal, at: wall.at, group }
+      return { horizontal: wall.horizontal, at: wall.at, start: wall.start, end: wall.end, group }
     })
     for (const f of house.furniture) {
       const group = new Group()
@@ -135,9 +151,10 @@ export class HouseScene {
     this.render()
   }
 
-  /** O retângulo do cômodo escolhido; null é a casa toda. */
-  focus(box: Rect | null): void {
+  /** O retângulo do cômodo escolhido e os pedaços dele; null é a casa toda. */
+  focus(box: Rect | null, floors: readonly Rect[] = []): void {
     this.focused = box
+    this.floors = floors
     this.render()
   }
 
@@ -242,7 +259,11 @@ export class HouseScene {
   private readonly render = () => {
     const { position } = this.camera
     const { target } = this.controls
-    hideNearWalls(this.walls, position, target)
+    if (this.focused) this.canvas.dataset.hidden = hideBlockingWalls(this.walls, position, this.floors).join()
+    else {
+      hideNearWalls(this.walls, position, target)
+      delete this.canvas.dataset.hidden
+    }
     this.canvas.dataset.angle = this.controls.getAzimuthalAngle().toFixed(3)
     this.canvas.dataset.distance = this.controls.getDistance().toFixed(3)
     this.canvas.dataset.polar = this.controls.getPolarAngle().toFixed(3)

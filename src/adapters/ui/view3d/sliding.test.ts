@@ -2,7 +2,7 @@ import { LineBasicMaterial, Mesh, MeshLambertMaterial, Vector3 } from 'three'
 import { expect, test } from 'vitest'
 import type { House, Side } from '../../../domain/house'
 import { wallSolids } from '../../../domain/solids'
-import { hideNearWalls, wallGroup } from './scene'
+import { hideBlockingWalls, hideNearWalls, wallGroup } from './scene'
 
 const house = (side: Side, kind: 'door' | 'window' = 'door', sliding = true): House => ({
   rooms: [{ id: 'r1', name: 'A', x: 0, y: 0, width: 400, depth: 400 }],
@@ -32,11 +32,17 @@ test('as folhas somem e voltam junto com a parede', () => {
   const material = new MeshLambertMaterial()
   const solids = wallSolids(house('bottom')).find((w) => w.panels.length > 0)!
   const group = wallGroup(solids, { wall: material, edge: new LineBasicMaterial(), frame: material, glass: material })
-  const walls = [{ horizontal: true, at: solids.at, group }]
+  const walls = [{ horizontal: true, at: solids.at, start: solids.start, end: solids.end, group }]
   const meshes = () => group.children.filter((c) => c instanceof Mesh)
   expect(meshes().length).toBeGreaterThan(10)
   hideNearWalls(walls, new Vector3(2, 3, 9), new Vector3(2, 0, 2))
   expect(meshes().some((m) => m.visible)).toBe(false)
   hideNearWalls(walls, new Vector3(2, 3, -5), new Vector3(2, 0, 2))
+  expect(meshes().every((m) => m.visible)).toBe(true)
+  // Com um cômodo escolhido: some vista de fora daquele lado, volta vista do outro
+  const floors = house('bottom').rooms
+  expect(hideBlockingWalls(walls, new Vector3(2, 3, 9), floors)).toEqual(['h400'])
+  expect(meshes().some((m) => m.visible)).toBe(false)
+  expect(hideBlockingWalls(walls, new Vector3(2, 3, -5), floors)).toEqual([])
   expect(meshes().every((m) => m.visible)).toBe(true)
 })

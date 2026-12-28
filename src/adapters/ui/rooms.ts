@@ -21,9 +21,15 @@ export function roomEntries(house: House) {
   })
 }
 
+/** Os pedaços do cômodo; vazio para a casa toda ou um cômodo que saiu. */
+export function piecesFor(house: House, id: string | null): Rect[] {
+  if (!id || !house.rooms.some((r) => r.id === id)) return []
+  const ids = piecesOf(house, id)
+  return house.rooms.filter((r) => ids.has(r.id))
+}
+
 /** O retângulo que envolve todos os pedaços. */
 export function boxOf(house: House, id: string | null): Rect | null {
-  if (!id || !house.rooms.some((r) => r.id === id)) return null
-  const ids = piecesOf(house, id)
-  return houseBounds({ ...house, rooms: house.rooms.filter((r) => ids.has(r.id)) })
+  const rooms = piecesFor(house, id)
+  return rooms.length ? houseBounds({ ...house, rooms: house.rooms.filter((r) => rooms.includes(r)) }) : null
 }
