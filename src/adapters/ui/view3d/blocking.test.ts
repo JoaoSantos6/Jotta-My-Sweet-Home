@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest'
-import { blocksFloor } from './blocking'
-import type { Point } from './furniture'
-import type { House, Rect } from './house'
-import { sampleHouse } from './sample-house'
-import { computeWalls } from './walls'
-import type { Wall } from './walls'
+import { fitDistance, M, OPENING } from './camera'
+import { blocksFloor } from '../../../domain/blocking'
+import type { Point } from '../../../domain/furniture'
+import type { House, Rect } from '../../../domain/house'
+import { sampleHouse } from '../../../domain/sample-house'
+import { computeWalls } from '../../../domain/walls'
+import type { Wall } from '../../../domain/walls'
 
 /** Conta direta, ponto a ponto, para conferir a regra. */
 function crosses(wall: Wall, eye: Point, p: Point) {
@@ -23,10 +24,12 @@ function anyRay(wall: Wall, eye: Point, floor: Rect, step: number) {
   return false
 }
 
-/** 16 direções, na distância de um enquadramento e na metade dela, com a inclinação da abertura. */
+/** 16 direções, na distância do enquadramento (celular) e na metade dela, com a inclinação da abertura. */
 const eyes = (room: Rect) =>
   Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8).flatMap((theta) => {
-    const far = Math.hypot(room.width, room.depth) * 1.8 * Math.sin(0.7)
+    const lens = { fov: 45, aspect: 390 / 500 }
+    const fit = fitDistance(room, { phi: OPENING.phi, theta }, lens, 62 / 500, { min: 1, max: 200 })
+    const far = (fit * Math.sin(OPENING.phi)) / M
     return [far, far / 2].map((d) => ({ x: room.x + room.width / 2 + d * Math.sin(theta), y: room.y + room.depth / 2 + d * Math.cos(theta) }))
   })
 
