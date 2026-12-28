@@ -13,6 +13,10 @@ export interface Part {
   readonly tone: Tone
 }
 
+/** A peça que a cor escolhida pinta: a colcha nas camas; nos demais, o tom da primeira peça. */
+export const mainTone = (parts: readonly Part[], type: string): Tone =>
+  type === 'double-bed' || type === 'single-bed' ? 'fabric' : parts[0]!.tone
+
 /** Monta o móvel com blocos simples, sempre dentro das medidas dele. */
 export function furnitureParts({ type, width: w, depth: d, height: h }: Furniture): Part[] {
   /** Bloco pela distância à esquerda, às costas e ao chão. */

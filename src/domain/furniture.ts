@@ -1,6 +1,6 @@
 import type { CatalogItem } from './catalog'
 import { clamp, nextId, snap } from './house'
-import type { Furniture, House } from './house'
+import type { Furniture, FurnitureColor, House } from './house'
 
 export const FURNITURE_MIN = 5
 export const FURNITURE_MAX = 1000
@@ -78,4 +78,13 @@ export function removeFurniture(house: House, id: string): House {
 /** Passo exato dos direcionais: sem encaixe. */
 export function nudgeFurniture(house: House, id: string, dx: number, dy: number): House {
   return update(house, id, (f) => ({ ...f, x: f.x + dx, y: f.y + dy }))
+}
+
+/** null volta à cor original. */
+export function colorFurniture(house: House, id: string, color: FurnitureColor | null): House {
+  return update(house, id, (f) => {
+    const plain: { color?: FurnitureColor } & Omit<Furniture, 'color'> = { ...f }
+    delete plain.color
+    return color ? { ...plain, color } : plain
+  })
 }

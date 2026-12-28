@@ -34,6 +34,13 @@ export interface Opening {
   readonly sliding?: true
 }
 
+/** Cores que um móvel pode receber; os tons de tela ficam na interface (SPEC-006). */
+export const FURNITURE_COLORS = [
+  'white', 'beige', 'gray', 'graphite', 'black', 'light-wood', 'dark-wood',
+  'blue', 'green', 'mustard', 'terracotta', 'wine', 'pink',
+] as const
+export type FurnitureColor = (typeof FURNITURE_COLORS)[number]
+
 export interface Furniture {
   readonly id: string
   /** Tipo do catálogo; define o desenho. */
@@ -47,6 +54,8 @@ export interface Furniture {
   readonly height: number
   /** Graus no sentido horário. Em 0, as costas do móvel ficam para cima na planta. */
   readonly rotation: number
+  /** Ausente é a cor original. */
+  readonly color?: FurnitureColor
 }
 
 /** Dois cômodos sem parede no trecho em que se encostam: `open` mantém dois cômodos; `merged`, um só. */

@@ -1,3 +1,4 @@
+import { FURNITURE_COLORS } from './house'
 import type { Furniture, House, Link, Opening, Room } from './house'
 
 type Raw = Record<string, unknown>
@@ -55,6 +56,7 @@ const opening = (r: Raw): Opening => {
 const furniture = (r: Raw): Furniture => ({
   id: text(r.id), type: text(r.type), name: text(r.name), x: number(r.x), y: number(r.y),
   width: number(r.width, 1), depth: number(r.depth, 1), height: number(r.height, 1), rotation: number(r.rotation),
+  ...(r.color === undefined ? {} : { color: oneOf(r.color, FURNITURE_COLORS) }),
 })
 
 function links(value: unknown): Link[] {

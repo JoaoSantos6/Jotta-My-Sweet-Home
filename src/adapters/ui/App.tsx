@@ -163,7 +163,7 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
             <div className={pickedItem ? 'away' : undefined} inert={!!pickedItem}>
               <RoomBar house={house} chosen={choice.id} onChoose={(id) => setChoice((c) => ({ id, order: c.order + 1 }))} />
             </div>
-            {pickedItem && <Furniture3DPanel item={pickedItem} onClose={() => setPicked(null)} />}
+            {pickedItem && <Furniture3DPanel item={pickedItem} apply={apply} onClose={() => setPicked(null)} />}
           </div>
         )}
       </div>

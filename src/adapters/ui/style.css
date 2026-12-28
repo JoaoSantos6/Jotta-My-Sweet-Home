@@ -147,5 +147,10 @@ h2 { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
 .stack { display: grid; }
 .stack > * { grid-area: 1 / 1; align-content: start; }
 .stack > .away { visibility: hidden; }
+.swatches { padding-top: 2px; padding-bottom: 2px; }
+/* A cor vem do estilo do próprio botão; a marca é um desenho, para não depender só de cor. */
+.swatch, .swatch[aria-pressed='true'] { width: 44px; padding: 0; display: grid; place-items: center; background: var(--swatch); border-color: var(--muted); }
+.swatch[aria-pressed='true'] { border: 3px solid var(--ink); }
+.swatch span { width: 22px; height: 22px; border-radius: 50%; background: var(--paper); color: var(--ink); font-size: 15px; font-weight: 700; line-height: 22px; }
 
 .backup-text { flex: 1; height: 64px; resize: none; padding: 8px 10px; font-size: 16px; color: var(--ink); background: var(--soft); border: 1px solid var(--line); border-radius: 8px; }

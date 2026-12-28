@@ -32,3 +32,4 @@
 - [x] TASK-005.02 — Ver dentro do comodo escolhido (aprovada pelo QA em 2026-12-28)
 - [x] TASK-005.03 — Aproximar onde estao os dedos (aprovada pelo QA em 2026-12-28)
 - [x] TASK-005.04 — Enquadrar a casa sem cortes (aprovada pelo QA em 2026-12-28)
+- [x] TASK-006.01 — Escolher um movel no 3D (aprovada pelo QA em 2026-12-28)

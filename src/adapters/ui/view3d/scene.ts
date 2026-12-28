@@ -4,11 +4,12 @@ import {
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { houseBounds } from '../../../domain/house'
-import type { Furniture, House, Rect } from '../../../domain/house'
+import type { Furniture, FurnitureColor, House, Rect } from '../../../domain/house'
 import { blocksFloor } from '../../../domain/blocking'
 import { wallSolids } from '../../../domain/solids'
 import type { WallSolids } from '../../../domain/solids'
-import { furnitureParts } from './furniture-parts'
+import { furnitureParts, mainTone } from './furniture-parts'
+import { PALETTE, TONES } from '../colors'
 import type { Tone } from './furniture-parts'
 import { corners, fitDistance, floorCenter, M, OPENING } from './camera'
 import { zoomAt } from './zoom'
@@ -18,9 +19,6 @@ import { TapWatcher } from './tap'
 /** Duração da ida da câmera até um cômodo. */
 const TRAVEL_MS = 400
 
-const TONES: Record<Tone, number> = {
-  wood: 0xc99a62, fabric: 0x5f86c9, white: 0xf3f6fb, dark: 0x2f3c55, glass: 0xbfe0ff, rug: 0xe5b94e,
-}
 
 function boxMesh(x: number, y: number, bottom: number, width: number, depth: number, height: number, material: MeshLambertMaterial) {
   const mesh = new Mesh(new BoxGeometry(width * M, height * M, depth * M), material)
@@ -98,6 +96,9 @@ export class HouseScene {
       new MeshLambertMaterial({ color, ...(tone === 'glass' && { transparent: true, opacity: 0.35 }) }),
     ]),
   ) as Record<Tone, MeshLambertMaterial>
+  private readonly paints = Object.fromEntries(
+    PALETTE.map(({ id, hex }) => [id, new MeshLambertMaterial({ color: hex })]),
+  ) as Record<FurnitureColor, MeshLambertMaterial>
   private readonly wall = new MeshLambertMaterial({ color: 0xffffff })
   private readonly floor = new MeshLambertMaterial({ color: 0xdce7f8, side: DoubleSide })
   private readonly edge = new LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45 })
@@ -160,11 +161,16 @@ export class HouseScene {
       this.content.add(group)
       return { horizontal: wall.horizontal, at: wall.at, start: wall.start, end: wall.end, group }
     })
+    const painted: string[] = []
     for (const f of house.furniture) {
       const group = new Group()
-      for (const p of furnitureParts(f)) {
-        group.add(boxMesh(p.x, p.y, p.bottom, p.width, p.depth, p.height, this.materials[p.tone]))
+      const parts = furnitureParts(f)
+      const main = mainTone(parts, f.type)
+      for (const p of parts) {
+        const material = f.color && p.tone === main ? this.paints[f.color] : this.materials[p.tone]
+        group.add(boxMesh(p.x, p.y, p.bottom, p.width, p.depth, p.height, material))
       }
+      painted.push(`${f.id}=${(f.color ? this.paints[f.color] : this.materials[main]).color.getHexString()}`)
       placeFurniture(group, f)
       group.userData.furniture = f.id
       this.pieces.set(f.id, { group, size: f })
@@ -173,6 +179,7 @@ export class HouseScene {
     this.mark()
     this.scene.add(this.content)
     this.home = houseBounds(house)
+    this.canvas.dataset.tones = painted.join()
     this.canvas.dataset.furniture = String(house.furniture.length)
     this.canvas.dataset.rooms = String(house.rooms.length)
     this.renderer.shadowMap.needsUpdate = true
@@ -356,7 +363,7 @@ export class HouseScene {
     this.stop()
     this.controls.dispose()
     this.clear()
-    for (const material of [...Object.values(this.materials), this.wall, this.floor, this.edge, this.outline]) material.dispose()
+    for (const material of [...Object.values(this.materials), ...Object.values(this.paints), this.wall, this.floor, this.edge, this.outline]) material.dispose()
     this.sun.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()
