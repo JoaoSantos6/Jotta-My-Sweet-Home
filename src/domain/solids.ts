@@ -12,10 +12,45 @@ export interface Solid extends Rect {
   readonly height: number
 }
 
+/** Peça de uma porta de correr: moldura ou vidro. */
+export interface Panel extends Solid {
+  readonly tone: 'frame' | 'glass'
+}
+
 export interface WallSolids {
   readonly horizontal: boolean
   readonly at: number
   readonly solids: readonly Solid[]
+  /** Folhas das portas de correr desta parede; somem junto com ela. */
+  readonly panels: readonly Panel[]
+}
+
+/** Cada folha cobre um pouco mais da metade do vão: elas se sobrepõem no meio. */
+export const LEAF_SHARE = 0.55
+const FRAME = 5
+/** Distância de cada folha até o eixo da parede. */
+const TRACK = 2
+
+function slidingPanels(horizontal: boolean, at: number, start: number, end: number): Panel[] {
+  const leaf = (end - start) * LEAF_SHARE
+  return [{ from: start, across: at - TRACK }, { from: end - leaf, across: at + TRACK }].flatMap(({ from, across }) => {
+    const part = (tone: Panel['tone'], u: number, length: number, thick: number, bottom: number, height: number): Panel => ({
+      tone,
+      bottom,
+      height,
+      ...(horizontal
+        ? { x: u, y: across - thick / 2, width: length, depth: thick }
+        : { x: across - thick / 2, y: u, width: thick, depth: length }),
+    })
+    const inside = leaf - FRAME * 2
+    return [
+      part('frame', from, FRAME, 3, 0, OPENING_TOP),
+      part('frame', from + leaf - FRAME, FRAME, 3, 0, OPENING_TOP),
+      part('frame', from + FRAME, inside, 3, 0, FRAME),
+      part('frame', from + FRAME, inside, 3, OPENING_TOP - FRAME, FRAME),
+      part('glass', from + FRAME, inside, 1, FRAME, OPENING_TOP - FRAME * 2),
+    ]
+  })
 }
 
 const openingBottom = (opening: Opening) => (opening.kind === 'door' ? 0 : WINDOW_SILL)
@@ -39,6 +74,7 @@ export function wallSolids(house: House): WallSolids[] {
       const above = { ...area, bottom: OPENING_TOP, height: WALL_HEIGHT - OPENING_TOP }
       return bottom > 0 ? [{ ...area, bottom: 0, height: bottom }, above] : [above]
     })
-    return { horizontal, at, solids }
+    const panels = holes.filter((h) => h.opening.sliding).flatMap((h) => slidingPanels(horizontal, at, h.start, h.end))
+    return { horizontal, at, solids, panels }
   })
 }

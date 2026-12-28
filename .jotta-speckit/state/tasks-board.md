@@ -25,3 +25,4 @@
 - [x] TASK-003.02 — Crescer para o lado livre (aprovada pelo QA em 2026-12-27)
 - [x] TASK-003.03 — Dividir e juntar com botoes claros (aprovada pelo QA em 2026-12-28)
 - [x] TASK-003.04 — Botoes direcionais na planta (aprovada pelo QA em 2026-12-28)
+- [x] TASK-004.01 — Escolher para onde a porta abre (aprovada pelo QA em 2026-12-28)

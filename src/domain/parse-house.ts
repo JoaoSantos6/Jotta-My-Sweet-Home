@@ -16,6 +16,10 @@ function number(value: unknown, min = -1e6, max = 1e6): number {
   if (typeof value !== 'number' || !(value >= min && value <= max)) throw new InvalidHouse()
   return value
 }
+function only<T>(value: unknown, accepted: T): T {
+  if (value !== accepted) throw new InvalidHouse()
+  return accepted
+}
 function oneOf<T extends string>(value: unknown, options: readonly T[]): T {
   const found = options.find((option) => option === value)
   if (found === undefined) throw new InvalidHouse()
@@ -34,9 +38,10 @@ const room = (r: Raw): Room => ({
   ...(r.lead === true ? { lead: true } : {}),
 })
 /** Numa janela os campos de porta são ignorados; numa porta, só valem os valores conhecidos. */
-const door = (r: Raw): Pick<Opening, 'hinge' | 'swing'> => ({
+const door = (r: Raw): Pick<Opening, 'hinge' | 'swing' | 'sliding'> => ({
   ...(r.hinge === undefined ? {} : { hinge: oneOf(r.hinge, ['end']) }),
   ...(r.swing === undefined ? {} : { swing: oneOf(r.swing, ['out']) }),
+  ...(r.sliding === undefined ? {} : { sliding: only(r.sliding, true as const) }),
 })
 const opening = (r: Raw): Opening => {
   const kind = oneOf(r.kind, ['door', 'window'])

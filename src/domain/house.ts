@@ -30,6 +30,8 @@ export interface Opening {
   readonly hinge?: 'end'
   /** Só de porta. Abre para fora do cômodo a que pertence; ausente, para dentro. */
   readonly swing?: 'out'
+  /** Só de porta. De correr; ausente, de abrir. */
+  readonly sliding?: true
 }
 
 export interface Furniture {

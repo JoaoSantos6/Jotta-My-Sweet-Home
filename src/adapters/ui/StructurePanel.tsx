@@ -1,7 +1,8 @@
 import { Fragment, useState } from 'react'
 import type { ReactNode } from 'react'
 import { joins, lostWalls, namerOf, neighbors, piecesOf, roomName } from '../../domain/links'
-import { flipHinge, flipSwing, innerRect, innerSpan } from '../../domain/openings'
+import { flipHinge, flipSwing, innerRect, innerSpan, setSliding } from '../../domain/openings'
+import type { Placeable } from '../../domain/openings'
 import { formatMeters, houseBounds } from '../../domain/house'
 import type { House, Opening, Room, Side } from '../../domain/house'
 import {
@@ -19,25 +20,27 @@ interface Shared {
 
 const SIDES: readonly [Side, string][] = [['top', 'Cima'], ['right', 'Direita'], ['bottom', 'Baixo'], ['left', 'Esquerda']]
 const sideName = (side: Side) => SIDES.find(([s]) => s === side)?.[1] ?? ''
-const kindName = (opening: Opening) => (opening.kind === 'door' ? 'Porta' : 'Janela')
+const kindName = (opening: Opening) => (opening.sliding ? 'Porta de correr' : opening.kind === 'door' ? 'Porta' : 'Janela')
+const PLACING: Record<Placeable, string> = { door: 'a porta', window: 'a janela', sliding: 'a porta de correr' }
 
-type AskPlace = { onPlace(kind: Opening['kind']): void }
+type AskPlace = { onPlace(kind: Placeable): void }
 
 function OpeningButtons({ onPlace, disabled }: AskPlace & { disabled?: boolean }) {
   return (
     <>
       <button disabled={disabled} onClick={() => onPlace('door')}>+ Porta</button>
       <button disabled={disabled} onClick={() => onPlace('window')}>+ Janela</button>
+      <button disabled={disabled} onClick={() => onPlace('sliding')}>+ Porta de correr</button>
     </>
   )
 }
 
 /** Enquanto espera o toque na parede. */
-export function PlacingPanel({ kind, error, onCancel }: { kind: Opening['kind']; error?: string; onCancel(): void }) {
+export function PlacingPanel({ kind, error, onCancel }: { kind: Placeable; error?: string; onCancel(): void }) {
   return (
     <section aria-label="Colocar na parede">
       <div className="row">
-        <div className="title"><h2>Toque na parede onde quer a {kind === 'door' ? 'porta' : 'janela'}</h2></div>
+        <div className="title"><h2>Toque na parede onde quer {PLACING[kind]}</h2></div>
         <button onClick={onCancel}>Cancelar</button>
       </div>
       <p className="row hint" role="status">{error && <span className="warning">{error}</span>}</p>
@@ -271,7 +274,16 @@ export function OpeningPanel({ opening, house, apply, onSelect }: Shared & { ope
         <NumberField id="largura" label="Largura (cm)" value={opening.width} onCommit={(width) => apply((h) => updateOpening(h, id, { width }))} />
         <button onClick={() => { apply((h) => removeOpening(h, id)); back() }}>Remover</button>
       </div>
-      {opening.kind === 'door' && <DoorButtons door={opening} apply={apply} />}
+      {opening.kind === 'door' && (
+        <div className="row even tight" role="group" aria-label="Tipo de porta">
+          {([[false, 'De abrir'], [true, 'De correr']] as const).map(([sliding, name]) => (
+            <button key={name} aria-pressed={sliding === !!opening.sliding} onClick={() => apply((h) => setSliding(h, id, sliding))}>
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+      {opening.kind === 'door' && !opening.sliding && <DoorButtons door={opening} apply={apply} />}
     </section>
   )
 }

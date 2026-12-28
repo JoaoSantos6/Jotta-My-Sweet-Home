@@ -7,8 +7,9 @@ import type { CatalogItem } from '../../domain/catalog'
 import { findConflicts } from '../../domain/conflicts'
 import { addFurniture } from '../../domain/furniture'
 import type { Point } from '../../domain/furniture'
-import type { House, Opening } from '../../domain/house'
+import type { House } from '../../domain/house'
 import { placeOpening } from '../../domain/openings'
+import type { Placeable } from '../../domain/openings'
 import { joins } from '../../domain/links'
 import { findRoomOverlaps } from '../../domain/structure'
 import { BackupPanel } from './BackupPanel'
@@ -33,7 +34,7 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
   const [selection, setSelection] = useState<Selection | null>(null)
   const [backingUp, setBackingUp] = useState(false)
   const [preview, setPreview] = useState<{ house: House; selection: Selection } | null>(null)
-  const [placing, setPlacing] = useState<{ kind: Opening['kind']; error?: string } | null>(null)
+  const [placing, setPlacing] = useState<{ kind: Placeable; error?: string } | null>(null)
   // O passo dos direcionais vale até fechar o app.
   const [step, setStep] = useState<Step>(1)
   const center = useRef<(() => Point) | null>(null)
@@ -57,7 +58,7 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
     selectFurniture(apply((h) => addFurniture(h, item, at)).furniture.at(-1)?.id ?? null)
   }
 
-  const askPlace = (kind: Opening['kind']) => {
+  const askPlace = (kind: Placeable) => {
     setPlacing({ kind })
   }
 
@@ -73,8 +74,10 @@ export function App({ editor, backup }: { editor: HouseEditor; backup: BackupExp
   function panel() {
     if (placing) return <PlacingPanel {...placing} onCancel={() => setPlacing(null)} />
     // Durante o arraste de uma abertura ou a segurada de uma seta, o painel mostra como vai ficar.
-    const shown = preview?.house ?? house
-    const chosen = preview?.selection ?? selection
+    // Só quem já está no painel: trocar de painel no meio do gesto mudaria o tamanho da planta sob o dedo.
+    const live = preview && preview.selection.id === selection?.id ? preview : null
+    const shown = live?.house ?? house
+    const chosen = selection
     const shared = { house: shown, apply, onSelect: setSelection }
     // Se o item deixar de existir (remover, desfazer), volta ao painel do modo.
     if (mode === 'furniture') {

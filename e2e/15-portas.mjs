@@ -31,3 +31,40 @@ await page.locator('[data-opening=o6] .hit').tap()
 check((await button('Trocar dobradiça').count()) === 0, 'janela não tem botões de direção')
 check(errors.length === 0, `sem erros no console ${errors}`)
 await browser.close()
+
+{
+  const { browser, page, errors } = await phone(360, 640)
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const openings = async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('jotta-my-sweet-home:casa')))).openings
+  const tap = async (x, y) => {
+    const [sx, sy] = await page.locator('.plan > g').evaluate((g, [x, y]) => {
+      const p = new DOMPoint(x, y).matrixTransform(g.getScreenCTM())
+      return [p.x, p.y]
+    }, [x, y])
+    await page.touchscreen.tap(sx, sy)
+  }
+  await button('Planta').click()
+  await button('+ Porta de correr').click()
+  await page.getByRole('heading', { name: 'Toque na parede onde quer a porta de correr' }).waitFor()
+  await page.waitForTimeout(200)
+  await tap(500, 700)
+  await page.getByRole('heading', { name: /^Porta de correr: / }).waitFor()
+  const made = (await openings()).at(-1)
+  check(made.sliding === true && made.width === 160, 'nasce de correr com 160 cm')
+  const leaves = page.locator(`[data-opening=${made.id}] path`)
+  const windowPath = await page.locator('[data-opening=o6] path').getAttribute('d')
+  check((await leaves.getAttribute('class')) === 'leaves' && !(await leaves.getAttribute('d')).includes('A') && (await leaves.getAttribute('d')) !== windowPath, 'duas folhas, sem arco, diferente da janela')
+  check((await button('Trocar dobradiça').count()) === 0, 'de correr não mostra os botões de direção')
+  await page.waitForTimeout(200)
+  await page.screenshot({ path: process.env.SHOT_CORRER ?? '/dev/null', type: 'png' })
+  await button('De abrir').click()
+  check((await openings()).at(-1).width === 160 && (await button('Trocar dobradiça').count()) === 1, 'vira de abrir com a mesma largura')
+  await button('Desfazer').click()
+  check((await openings()).at(-1).sliding === true, 'um toque desfaz a troca')
+  await button('3D').click()
+  await page.locator('.stage canvas').waitFor()
+  await page.waitForTimeout(800)
+  await page.screenshot({ path: process.env.SHOT_3D ?? '/dev/null', type: 'png' })
+  check(errors.length === 0, `sem erros no console ${errors}`)
+  await browser.close()
+}

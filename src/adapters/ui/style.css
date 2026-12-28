@@ -54,6 +54,7 @@ h1 { flex: 1; font-size: 18px; font-weight: 600; line-height: 1.15; }
 .wall { fill: var(--chalk); }
 .gap { fill: var(--floor); }
 .door path, .window path { fill: none; stroke: var(--chalk); stroke-width: 2.5; }
+.door path.leaves { fill: var(--chalk); stroke-width: 1; }
 .labels { pointer-events: none; text-anchor: middle; fill: var(--chalk); stroke: var(--floor); paint-order: stroke; }
 .labels .name { font-weight: 600; }
 

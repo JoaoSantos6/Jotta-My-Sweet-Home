@@ -153,18 +153,25 @@ export function flipSwing(house: House, id: string): House {
   return changeDoor(house, id, ({ swing, ...door }) => (swing ? door : { ...door, swing: 'out' }))
 }
 
+/** Troca entre porta de abrir e de correr, sem mexer na largura nem na posição. */
+export function setSliding(house: House, id: string, sliding: boolean): House {
+  if (house.openings.find((o) => o.id === id)?.sliding === (sliding || undefined)) return house
+  return changeDoor(house, id, ({ sliding: _sliding, ...door }) => (sliding ? { ...door, sliding: true } : door))
+}
+
 function changeDoor(house: House, id: string, change: (door: Opening) => Opening): House {
   const door = house.openings.find((o) => o.id === id && o.kind === 'door')
   return door ? replaceOpening(house, change(door)) : house
 }
 
-const DOOR_WIDTH = 80
-const WINDOW_WIDTH = 120
+/** O que se pode colocar numa parede, com a largura com que nasce. */
+export type Placeable = 'door' | 'window' | 'sliding'
+const widthOf = (what: Placeable) => (what === 'door' ? 80 : what === 'sliding' ? 160 : 120)
 
 export type Placement = { readonly house: House; readonly id: string } | { readonly error: string }
 
 /** Cria a abertura onde o dedo tocou, a até `reach` cm de uma parede, encolhendo para caber. */
-export function placeOpening(house: House, kind: Opening['kind'], p: Point, reach: number): Placement {
+export function placeOpening(house: House, what: Placeable, p: Point, reach: number): Placement {
   const near = nearestSide(house, p)
   if (!near || near.distance > reach) return { error: 'Toque em cima de uma parede.' }
   const { room, side, along } = near
@@ -172,8 +179,10 @@ export function placeOpening(house: House, kind: Opening['kind'], p: Point, reac
   if (!stretch || stretch.to - stretch.from < OPENING_MIN) {
     return { error: `Aqui não cabe: escolha um trecho livre de parede com pelo menos ${OPENING_MIN} cm.` }
   }
-  const width = Math.min(kind === 'door' ? DOOR_WIDTH : WINDOW_WIDTH, stretch.to - stretch.from)
+  const width = Math.min(widthOf(what), stretch.to - stretch.from)
   const offset = clamp(snapOffset(along - width / 2), stretch.from, stretch.to - width)
   const id = nextId('o', house.openings)
-  return { house: { ...house, openings: [...house.openings, { id, kind, roomId: room.id, side, offset, width }] }, id }
+  const kind = what === 'window' ? 'window' : 'door'
+  const opening: Opening = { id, kind, roomId: room.id, side, offset, width, ...(what === 'sliding' && { sliding: true }) }
+  return { house: { ...house, openings: [...house.openings, opening] }, id }
 }

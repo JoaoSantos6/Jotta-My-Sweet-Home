@@ -5,6 +5,7 @@ import { innerRect } from '../../domain/openings'
 import { computeWalls, placeOpenings, wallRect } from '../../domain/walls'
 import type { PlacedOpening } from '../../domain/walls'
 import { doorPath } from './door'
+import { LEAF_SHARE } from '../../domain/solids'
 
 const box = (r: Rect) => ({ x: r.x, y: r.y, width: r.width, height: r.depth })
 
@@ -74,7 +75,10 @@ function OpeningSymbol({ placed, touch, selected }: { placed: PlacedOpening; tou
   return (
     <g transform={transform} className={selected ? `${opening.kind} selected` : opening.kind} data-opening={opening.id}>
       <rect className="gap" x={0} y={-half} width={w} height={WALL_THICKNESS} />
-      {opening.kind === 'door' ? (
+      {opening.sliding ? (
+        // Duas folhas finas, uma em cada trilho, sobrepostas no meio do vão.
+        <path className="leaves" d={`M0 ${-half}h${w * LEAF_SHARE}v3h${-w * LEAF_SHARE}zM${w * (1 - LEAF_SHARE)} ${half - 3}h${w * LEAF_SHARE}v3h${-w * LEAF_SHARE}z`} />
+      ) : opening.kind === 'door' ? (
         <path d={doorPath(w, opening.swing ? (-inward as 1 | -1) : inward, opening.hinge === 'end')} />
       ) : (
         <path d={`M0 ${-half}H${w}M0 0H${w}M0 ${half}H${w}`} />

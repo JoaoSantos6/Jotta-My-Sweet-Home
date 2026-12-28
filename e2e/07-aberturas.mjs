@@ -17,6 +17,8 @@ const center = async (locator) => {
 }
 
 await button('Planta').click()
+// A planta se ajusta um instante depois de o painel mudar de tamanho.
+await page.waitForTimeout(200)
 const door = () => page.locator('[data-opening=o1] .hit')
 
 await touch(page, [[await center(door()), await screen(500, 700)]])
@@ -31,6 +33,7 @@ check((await opening('o1')).roomId === 'r5', 'mantém ao recarregar')
 await page.evaluate(() => localStorage.clear())
 await page.reload()
 await button('Planta').click()
+await page.waitForTimeout(200)
 
 // Solta em cima da janela da Sala: volta para onde estava
 await touch(page, [[await center(door()), await screen(0, 150)]])

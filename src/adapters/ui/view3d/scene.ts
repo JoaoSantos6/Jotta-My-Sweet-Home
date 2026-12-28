@@ -30,8 +30,37 @@ export function placeFurniture(object: Object3D, f: Furniture): void {
   object.rotation.y = (-f.rotation * Math.PI) / 180
 }
 
-interface WallGroup extends Pick<WallSolids, 'horizontal' | 'at'> {
+export interface WallGroup extends Pick<WallSolids, 'horizontal' | 'at'> {
   readonly group: Group
+}
+
+/** Blocos da parede com contorno, mais as folhas das portas de correr. */
+export function wallGroup(
+  { solids, panels }: WallSolids,
+  materials: { wall: MeshLambertMaterial; edge: LineBasicMaterial; frame: MeshLambertMaterial; glass: MeshLambertMaterial },
+): Group {
+  const group = new Group()
+  for (const s of solids) {
+    const mesh = boxMesh(s.x + s.width / 2, s.y + s.depth / 2, s.bottom, s.width, s.depth, s.height, materials.wall)
+    const outline = new LineSegments(new EdgesGeometry(mesh.geometry), materials.edge)
+    outline.position.copy(mesh.position)
+    group.add(mesh, outline)
+  }
+  for (const p of panels) {
+    group.add(boxMesh(p.x + p.width / 2, p.y + p.depth / 2, p.bottom, p.width, p.depth, p.height, materials[p.tone]))
+  }
+  return group
+}
+
+/** Parede entre a câmera e o centro da vista vira só contorno, para não esconder os móveis. */
+export function hideNearWalls(walls: readonly WallGroup[], camera: Vector3, target: Vector3): void {
+  for (const { horizontal, at, group } of walls) {
+    const line = at * M
+    const eye = (horizontal ? camera.z : camera.x) - line
+    const focus = (horizontal ? target.z : target.x) - line
+    const hides = eye * focus < 0
+    for (const child of group.children) if (child instanceof Mesh) child.visible = !hides
+  }
 }
 
 /** Cena 3D só de leitura. Desenha apenas quando algo muda, para poupar bateria. */
@@ -79,16 +108,10 @@ export class HouseScene {
       mesh.receiveShadow = true
       this.content.add(mesh)
     }
-    this.walls = wallSolids(house).map(({ horizontal, at, solids }) => {
-      const group = new Group()
-      for (const s of solids) {
-        const mesh = boxMesh(s.x + s.width / 2, s.y + s.depth / 2, s.bottom, s.width, s.depth, s.height, this.wall)
-        const outline = new LineSegments(new EdgesGeometry(mesh.geometry), this.edge)
-        outline.position.copy(mesh.position)
-        group.add(mesh, outline)
-      }
+    this.walls = wallSolids(house).map((wall) => {
+      const group = wallGroup(wall, { wall: this.wall, edge: this.edge, frame: this.materials.dark, glass: this.materials.glass })
       this.content.add(group)
-      return { horizontal, at, group }
+      return { horizontal: wall.horizontal, at: wall.at, group }
     })
     for (const f of house.furniture) {
       const group = new Group()
@@ -152,14 +175,7 @@ export class HouseScene {
   private readonly render = () => {
     const { position } = this.camera
     const { target } = this.controls
-    // Parede entre a câmera e o centro da vista vira só contorno, para não esconder os móveis.
-    for (const { horizontal, at, group } of this.walls) {
-      const line = at * M
-      const eye = (horizontal ? position.z : position.x) - line
-      const focus = (horizontal ? target.z : target.x) - line
-      const hides = eye * focus < 0
-      for (const child of group.children) if (child instanceof Mesh) child.visible = !hides
-    }
+    hideNearWalls(this.walls, position, target)
     this.canvas.dataset.angle = this.controls.getAzimuthalAngle().toFixed(3)
     this.canvas.dataset.distance = this.controls.getDistance().toFixed(3)
     this.renderer.render(this.scene, this.camera)
