@@ -248,7 +248,8 @@ export class HouseScene {
   private readonly roll = (event: WheelEvent) => {
     event.preventDefault()
     this.stop()
-    const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : 1)
+    // A pinça de um touchpad chega como roda com Ctrl e passos pequenos.
+    const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : 1) * (event.ctrlKey ? 10 : 1)
     this.zoom(event.clientX, event.clientY, 0.95 ** (-pixels / 100))
   }
 
