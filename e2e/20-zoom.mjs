@@ -75,5 +75,14 @@ const here = await project(kitchen)
 await touch(page, [[[150, area.y + 280], [190, area.y + 320]], [[250, area.y + 280], [290, area.y + 320]]])
 const there = await project(kitchen)
 check(there[0] > here[0] + 10 && there[1] > here[1] + 10, 'dois dedos levam o desenho junto, como antes')
+// Pinças repetidas na base do desenho, inclusive com a câmera quase deitada: nunca abaixo do piso
+const low = [195, area.y + area.height - 40]
+for (const tilt of [0, 3]) {
+  await button('Casa toda').click()
+  await page.waitForTimeout(700)
+  for (let i = 0; i < tilt; i++) await touch(page, [[[195, area.y + 420], [195, area.y + 120]]])
+  for (let i = 0; i < 5; i++) await pinch(low, 15, 40)
+  check((await list('eye'))[1] > 0, `câmera acima do piso (${(await list('eye'))[1]} m)`)
+}
 check(errors.length === 0, `sem erros no console ${errors}`)
 await browser.close()

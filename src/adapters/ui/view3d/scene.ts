@@ -1,6 +1,6 @@
 import {
   BoxGeometry, BufferGeometry, Color, DirectionalLight, DoubleSide, EdgesGeometry, Group, HemisphereLight, LineBasicMaterial,
-  LineSegments, Mesh, MeshLambertMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Scene, Spherical, Vector3, WebGLRenderer,
+  LineSegments, Mesh, MeshLambertMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Scene, Spherical, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { houseBounds } from '../../../domain/house'
@@ -11,6 +11,7 @@ import type { WallSolids } from '../../../domain/solids'
 import { furnitureParts } from './furniture-parts'
 import type { Tone } from './furniture-parts'
 import { corners, fitDistance, floorCenter, M, OPENING } from './camera'
+import { zoomAt } from './zoom'
 
 /** Duração da ida da câmera até um cômodo. */
 const TRAVEL_MS = 400
@@ -101,6 +102,7 @@ export class HouseScene {
   private floors: readonly Rect[] = []
   private home: Rect | null = null
   private travel = 0
+  private readonly fingers = new Map<number, { x: number; y: number }>()
 
   constructor(private readonly canvas: HTMLCanvasElement, background: string) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true })
@@ -116,8 +118,13 @@ export class HouseScene {
     this.controls.maxPolarAngle = Math.PI / 2 - 0.05
     this.controls.minDistance = 1
     this.controls.maxDistance = 200
-    // A pinça e a roda aproximam o que está sob os dedos, não o centro da casa.
-    this.controls.zoomToCursor = true
+    // A pinça e a roda aproximam o que está sob os dedos (ver zoom.ts); a biblioteca gira e desloca.
+    this.controls.enableZoom = false
+    canvas.addEventListener('pointerdown', this.press)
+    canvas.addEventListener('pointermove', this.pinch)
+    canvas.addEventListener('pointerup', this.lift)
+    canvas.addEventListener('pointercancel', this.lift)
+    canvas.addEventListener('wheel', this.roll, { passive: false })
     this.controls.addEventListener('change', this.render)
     // Um dedo no desenho interrompe o movimento onde ele estiver.
     this.controls.addEventListener('start', this.stop)
@@ -216,6 +223,42 @@ export class HouseScene {
       )
     }
     this.travel = requestAnimationFrame(step)
+  }
+
+  private readonly press = (event: PointerEvent) => {
+    if (event.pointerType === 'touch') this.fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+  }
+
+  private readonly lift = (event: PointerEvent) => {
+    this.fingers.delete(event.pointerId)
+  }
+
+  private readonly pinch = (event: PointerEvent) => {
+    if (!this.fingers.has(event.pointerId)) return
+    const spread = () => {
+      const [a, b] = [...this.fingers.values()]
+      return a && b ? { gap: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null
+    }
+    const before = spread()
+    this.fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    const now = spread()
+    if (before && now && this.fingers.size === 2 && now.gap > 0) this.zoom(now.x, now.y, before.gap / now.gap)
+  }
+
+  private readonly roll = (event: WheelEvent) => {
+    event.preventDefault()
+    this.stop()
+    const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : 1)
+    this.zoom(event.clientX, event.clientY, 0.95 ** (-pixels / 100))
+  }
+
+  private zoom(x: number, y: number, factor: number): void {
+    const box = this.canvas.getBoundingClientRect()
+    const at = new Vector2(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2)
+    const limits = { min: this.controls.minDistance, max: this.controls.maxDistance }
+    zoomAt(this.camera, this.controls.target, at, factor, limits)
+    this.controls.update()
+    this.render()
   }
 
   private readonly stop = () => {
